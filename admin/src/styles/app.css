@@ -115,11 +115,24 @@ bdi {
 
 /* ---------- Brand bits ---------- */
 .wordmark {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
   font: 700 17px/1.1 var(--display);
   white-space: nowrap;
   letter-spacing: -0.01em;
 }
-.wordmark span {
+.wordmark .wm-ar:first-child {
+  font-size: 1.15em;
+}
+/* The name in the other language, small under the first one. */
+.wordmark > :last-child {
+  font-size: 0.62em;
+  font-weight: 500;
+  opacity: 0.85;
+}
+.wordmark span span {
   color: var(--teal-deep);
 }
 .road {
@@ -213,7 +226,7 @@ bdi {
 .topbar svg {
   flex: none;
 }
-.brand .wordmark span {
+.brand .wordmark span span {
   color: var(--teal-light);
 }
 .brand small {
@@ -1953,7 +1966,7 @@ select:focus {
 .login-art .wordmark {
   font-size: 20px;
 }
-.login-art .wordmark span {
+.login-art .wordmark span span {
   color: var(--teal-light);
 }
 .login-art::before {

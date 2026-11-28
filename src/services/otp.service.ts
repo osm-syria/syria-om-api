@@ -47,7 +47,7 @@ export class OtpService {
        VALUES ($1, $2, now() + ($3 || ' seconds')::interval, $4::inet)`,
       [phoneE164, sha256(code), String(config.otpTtlS), ip],
     );
-    await this.sms.send(phoneE164, `Your Syria Organic Maps code is ${code}`);
+    await this.sms.send(phoneE164, `رمز الدخول إلى خرائط سوريا: ${code}\nYour Syria Organic Maps code: ${code}`);
     return {expiresInS: config.otpTtlS};
   }
 

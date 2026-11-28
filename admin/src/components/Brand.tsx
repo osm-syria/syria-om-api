@@ -1,4 +1,5 @@
 import {useId} from 'react';
+import {usePrefs} from '../i18n/prefs';
 
 /**
  * The campaign mark from the brand kit (Syria/brand in the app repo): the Organic Maps pin split charcoal and
@@ -53,13 +54,20 @@ export function Mark({size = 40, outlined = false, title}: {size?: number; outli
   );
 }
 
-/** Name lockup: the name always in Latin letters, as on the phone. */
+/** Name lockup: «خرائط سوريا» and Syria Organic Maps, the one in the dashboard language first. */
 export function Wordmark() {
-  return (
-    <span className="wordmark" dir="ltr">
+  const {lang} = usePrefs();
+  const ar = (
+    <span className="wm-ar" dir="rtl" key="ar">
+      خرائط <span>سوريا</span>
+    </span>
+  );
+  const en = (
+    <span className="wm-en" dir="ltr" key="en">
       Syria <span>Organic Maps</span>
     </span>
   );
+  return <span className="wordmark">{lang === 'ar' ? [ar, en] : [en, ar]}</span>;
 }
 
 /** The road band from the identity: grey asphalt with a dashed white centre line. */

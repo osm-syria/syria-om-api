@@ -2,7 +2,7 @@
 // Wording follows the brand voice: short, plain, no "API"/"Sync"/"GPS" jargon in headings.
 export const strings = {
   ar: {
-    appName: 'Syria Organic Maps',
+    appName: 'خرائط سوريا',
     console: 'لوحة الإدارة',
     tagline: 'كل مشوار يرسم الخريطة',
     // Login
