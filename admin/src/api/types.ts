@@ -140,7 +140,8 @@ export interface TrackPoint {
 
 export interface ActivityEvent {
   id: string;
-  userId: string;
+  /** Null for an account_deleted event: the account is gone, its old id is in the payload. */
+  userId: string | null;
   userPhone: string | null;
   deviceId: string | null;
   sessionId: string | null;

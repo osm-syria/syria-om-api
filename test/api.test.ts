@@ -200,6 +200,74 @@ describe('API (integration)', function () {
     expect(detail.body.battery).to.containDeep({atStart: 'unrestricted', atStop: 'optimized', powerSaverAtStop: true, standbyBucketAtStop: 10});
   });
 
+  it('deletes an account with all its data, and a new sign-in of that device starts afresh', async () => {
+    const device = crypto.randomUUID();
+    const secret = crypto.randomBytes(32).toString('base64url');
+    const login = await client.post('/auth/device').send({secret, device: {id: device}}).expect(200);
+    const auth = `Bearer ${login.body.accessToken}`;
+    const id = login.body.user.id;
+    const sessionId = crypto.randomUUID();
+    const segmentId = crypto.randomUUID();
+    const t0 = Date.parse('2026-01-11T08:00:00Z');
+    const points = [0, 1].map(i => ({
+      id: crypto.randomUUID(), sessionId, segmentId, recordedAt: new Date(t0 + i * 5000).toISOString(), lat: 33.5 + i * 0.001, lon: 36.3,
+    }));
+    await client
+      .post('/sync/batch')
+      .set('Authorization', auth)
+      .send({
+        device: {id: device},
+        sessions: [{id: sessionId, status: 'stopped', startedAt: points[0].recordedAt, endedAt: points[1].recordedAt}],
+        segments: [{id: segmentId, sessionId, seq: 0, startedAt: points[0].recordedAt, endedAt: points[1].recordedAt}],
+        points,
+        events: [{id: crypto.randomUUID(), type: 'consent', occurredAt: points[0].recordedAt, payload: {version: 1}}],
+      })
+      .expect(200);
+
+    await client.delete('/me').expect(401);
+    await client.delete('/me').set('Authorization', auth).expect(200, {deleted: true});
+    await client.get('/me').set('Authorization', auth).expect(401);
+    await client.post('/auth/refresh').send({refreshToken: login.body.refreshToken}).expect(401);
+
+    const pool = new Pool({connectionString: config.databaseUrl});
+    try {
+      const left = await pool.query(
+        `SELECT (SELECT count(*) FROM users WHERE id = $1)
+              + (SELECT count(*) FROM tracking_sessions WHERE user_id = $1)
+              + (SELECT count(*) FROM location_points WHERE user_id = $1)
+              + (SELECT count(*) FROM activity_events WHERE user_id = $1)
+              + (SELECT count(*) FROM sync_batches WHERE user_id = $1)
+              + (SELECT count(*) FROM devices WHERE id = $2)
+              + (SELECT count(*) FROM auth_identities WHERE subject = $2::text) AS n`,
+        [id, device],
+      );
+      expect(Number(left.rows[0].n)).to.equal(0);
+      // The deletion itself stays recorded, without a user and without anything personal.
+      const recorded = await pool.query(
+        `SELECT user_id, payload FROM activity_events WHERE type = 'account_deleted' AND payload ->> 'accountId' = $1`,
+        [id],
+      );
+      expect(recorded.rows).to.have.length(1);
+      expect(recorded.rows[0].user_id).to.be.null();
+      // Events: the consent sent by the app and the sign-in the server logged.
+      expect(recorded.rows[0].payload).to.containDeep({anonymous: true, sessions: 1, points: 2, events: 2});
+    } finally {
+      await pool.end();
+    }
+
+    const again = await client.post('/auth/device').send({secret, device: {id: device}}).expect(200);
+    expect(again.body.user.id).to.not.equal(id);
+    await client.delete('/me').set('Authorization', `Bearer ${again.body.accessToken}`).expect(200);
+  });
+
+  it('refuses to delete the dashboard account from the app', async () => {
+    const admin = await client
+      .post('/auth/admin/login')
+      .send({phone: config.adminPhone, password: config.adminPassword})
+      .expect(200);
+    await client.delete('/me').set('Authorization', `Bearer ${admin.body.accessToken}`).expect(403);
+  });
+
   it('logs out', async () => {
     await client.post('/auth/logout').send({refreshToken}).expect(200);
     await client.post('/auth/refresh').send({refreshToken}).expect(401);

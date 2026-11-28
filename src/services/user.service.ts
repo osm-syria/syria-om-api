@@ -207,6 +207,43 @@ export class UserService {
     return result;
   }
 
+  /**
+   * Deletes the account and everything stored for it: recordings, points (live ones too), events, sync batches,
+   * sign-in identities and tokens go with the user row (ON DELETE CASCADE). Devices only lose their link that
+   * way, and sign-in requests are kept by phone number, so both are deleted here. The deletion is recorded as an
+   * account_deleted event without a user (migration 012), with the old account id and counts, nothing personal.
+   */
+  async deleteAccount(userId: string): Promise<boolean> {
+    return this.db.tx(async c => {
+      const user = (
+        await c.query<{phone_e164: string | null; anonymous: boolean; created_at: Date}>(
+          `SELECT phone_e164, anonymous, created_at FROM users WHERE id = $1 FOR UPDATE`,
+          [userId],
+        )
+      ).rows[0];
+      if (!user) return false;
+      const counts = (
+        await c.query<{sessions: number; points: number; events: number}>(
+          `SELECT (SELECT count(*) FROM tracking_sessions WHERE user_id = $1)::int AS sessions,
+                  (SELECT count(*) FROM location_points WHERE user_id = $1)::int AS points,
+                  (SELECT count(*) FROM activity_events WHERE user_id = $1)::int AS events`,
+          [userId],
+        )
+      ).rows[0];
+      await c.query(`DELETE FROM devices WHERE user_id = $1`, [userId]);
+      if (user.phone_e164) {
+        await c.query(`DELETE FROM otp_requests WHERE phone_e164 = $1`, [user.phone_e164]);
+        await c.query(`DELETE FROM telegram_logins WHERE phone_e164 = $1`, [user.phone_e164]);
+      }
+      await c.query(`DELETE FROM users WHERE id = $1`, [userId]);
+      await c.query(
+        `INSERT INTO activity_events (user_id, type, occurred_at, payload) VALUES (NULL, 'account_deleted', now(), $1)`,
+        [{accountId: userId, anonymous: user.anonymous, createdAt: user.created_at, ...counts}],
+      );
+      return true;
+    });
+  }
+
   async setPin(userId: string, pin: string): Promise<UserRow | undefined> {
     const hash = await bcrypt.hash(pin, 10);
     return this.db.one<UserRow>(

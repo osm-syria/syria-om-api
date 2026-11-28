@@ -347,7 +347,7 @@ export class AdminController {
     const rows = await this.db.query<{total_count: number}>(
       `SELECT count(*) OVER ()::int AS total_count, e.id, e.user_id AS "userId", u.phone_e164 AS "userPhone", e.device_id AS "deviceId",
               e.session_id AS "sessionId", e.type, e.occurred_at AS "occurredAt", e.payload, e.received_at AS "receivedAt"
-       FROM activity_events e JOIN users u ON u.id = e.user_id
+       FROM activity_events e LEFT JOIN users u ON u.id = e.user_id
        WHERE ($1::uuid IS NULL OR e.user_id = $1) AND ($2::text IS NULL OR e.type = $2)
          AND ($3::timestamptz IS NULL OR e.occurred_at >= $3) AND ($4::timestamptz IS NULL OR e.occurred_at < $4)
        ORDER BY e.occurred_at DESC LIMIT $5 OFFSET $6`,

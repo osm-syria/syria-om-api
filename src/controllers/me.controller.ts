@@ -1,6 +1,6 @@
 import {authenticate} from '@loopback/authentication';
 import {inject, service} from '@loopback/core';
-import {get, HttpErrors, patch, put, requestBody} from '@loopback/rest';
+import {del, get, HttpErrors, patch, put, requestBody} from '@loopback/rest';
 import {SecurityBindings, securityId, UserProfile} from '@loopback/security';
 import {DbService} from '../services/db.service';
 import {PIN_RE, publicUser, UserService} from '../services/user.service';
@@ -51,6 +51,17 @@ export class MeController {
     const updated = await this.users.setPin(user.id, body.pin);
     await this.users.logEvent(user.id, null, 'pin_set');
     return publicUser(updated!);
+  }
+
+  /** "Delete account" in the app: removes the account and all its data for good (Google Play requirement). */
+  @del('/me')
+  async deleteAccount() {
+    const user = await this.users.findById(this.profile[securityId]);
+    if (!user) throw new HttpErrors.Unauthorized('User no longer exists');
+    if (user.role === 'admin') throw new HttpErrors.Forbidden('A dashboard account cannot be deleted from the app');
+    await this.users.deleteAccount(user.id);
+    console.log(`Account ${user.id} deleted by its owner`);
+    return {deleted: true};
   }
 
   @patch('/me')

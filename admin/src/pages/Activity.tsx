@@ -30,6 +30,8 @@ const TONES: Record<string, 'teal' | 'green' | 'amber' | 'red' | 'blue'> = {
   map_update: 'green',
   map_download_failed: 'red',
   admin_user_update: 'amber',
+  consent: 'green',
+  account_deleted: 'red',
 };
 
 export default function Activity() {
@@ -51,7 +53,11 @@ export default function Activity() {
           </span>
         ),
       },
-      {key: 'user', header: t('colUser'), cell: e => <UserLabel phone={e.userPhone} />},
+      {
+        key: 'user',
+        header: t('colUser'),
+        cell: e => (e.userId ? <UserLabel phone={e.userPhone} /> : <Pill tone="red">{t('deletedAccount')}</Pill>),
+      },
       {
         key: 'type',
         header: t('colType'),
