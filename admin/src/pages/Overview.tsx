@@ -21,6 +21,7 @@ export default function Overview() {
   const live = useQuery(q.live(15));
   const totals = stats.data?.totals;
   const links = stats.data?.shareLinks;
+  const places = stats.data?.devicePlaces;
 
   const dash = <span className="skeleton" style={{width: 64, height: 26}} />;
   const val = (v: React.ReactNode) => (totals ? v : dash);
@@ -79,6 +80,21 @@ export default function Overview() {
           <Kpi icon="download" label={t('slDownloads')} value={val(fmt.num(links?.downloads))} />
           <Kpi icon="phone" label={t('slAppOpens')} value={val(fmt.num(links?.app_opens))} />
           <Kpi icon="users" label={t('slInstalls')} value={val(fmt.num(links?.installs))} hint={t('slInstallsHint')} accent />
+        </div>
+      </section>
+
+      <section className="card">
+        <header className="card-head">
+          <h2>{t('devicePlaces')}</h2>
+          <small>
+            {fmt.num(days)} {t('days')}
+          </small>
+        </header>
+        <div className="kpis">
+          <Kpi icon="phone" label={t('dpSent')} value={val(fmt.num(places?.places_sent))} accent />
+          <Kpi icon="users" label={t('dpSenders')} value={val(fmt.num(places?.senders))} />
+          <Kpi icon="sync" label={t('dpLists')} value={val(fmt.num(places?.lists))} hint={t('dpListsHint')} />
+          <Kpi icon="user" label={t('dpListUsers')} value={val(fmt.num(places?.list_users))} />
         </div>
       </section>
 

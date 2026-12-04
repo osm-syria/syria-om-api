@@ -24,6 +24,14 @@ export interface DailyStat {
   users: number;
 }
 
+/** Places sent between the devices of one account, and the bookmark lists kept on the server (counts only). */
+export interface DevicePlacesStats {
+  places_sent: number;
+  senders: number;
+  lists: number;
+  list_users: number;
+}
+
 export interface ShareLinkStats {
   views: number;
   downloads: number;
@@ -35,6 +43,7 @@ export interface Stats {
   totals: Totals;
   daily: DailyStat[];
   shareLinks: ShareLinkStats;
+  devicePlaces: DevicePlacesStats;
 }
 
 export type UserStatus = 'active' | 'blocked';

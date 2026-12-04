@@ -182,7 +182,18 @@ export class AdminController {
        FROM share_link_hits WHERE day >= (now() - ($1 || ' days')::interval)::date`,
       [String(clamp(days, 30, 365))],
     );
-    return {totals, daily, shareLinks};
+    // Places sent between the devices of one account (counted from events, the places themselves are deleted
+    // once delivered) and the bookmark lists kept on the server. Never what or where the places are.
+    const devicePlaces = await this.db.one(
+      `SELECT (SELECT COALESCE(sum((payload ->> 'devices')::int), 0)::int FROM activity_events
+                WHERE type = 'place_sent' AND occurred_at >= (now() - ($1 || ' days')::interval)::date) AS places_sent,
+              (SELECT count(DISTINCT user_id)::int FROM activity_events
+                WHERE type = 'place_sent' AND occurred_at >= (now() - ($1 || ' days')::interval)::date) AS senders,
+              (SELECT count(*)::int FROM bookmark_lists WHERE deleted_at IS NULL) AS lists,
+              (SELECT count(DISTINCT user_id)::int FROM bookmark_lists WHERE deleted_at IS NULL) AS list_users`,
+      [String(clamp(days, 30, 365))],
+    );
+    return {totals, daily, shareLinks, devicePlaces};
   }
 
   @get('/admin/users')

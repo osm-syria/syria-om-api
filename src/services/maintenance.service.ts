@@ -1,6 +1,7 @@
 import {BindingScope, injectable, service} from '@loopback/core';
 import {config} from '../config';
 import {DbService} from './db.service';
+import {PLACE_TTL_DAYS} from './places.service';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -28,5 +29,11 @@ export class MaintenanceService {
     ]);
     const nonZero = purged.filter(p => Number(p.n) > 0);
     if (nonZero.length) console.log('Retention purge:', nonZero.map(p => `${p.what}=${p.n}`).join(' '));
+    // Places sent to a device that never fetched them (fetched ones are deleted right away).
+    const dropped = await this.db.query(
+      `DELETE FROM shared_places WHERE created_at < now() - ($1 || ' days')::interval RETURNING id`,
+      [String(PLACE_TTL_DAYS)],
+    );
+    if (dropped.length) console.log('Sent places dropped:', dropped.length);
   }
 }

@@ -1,7 +1,7 @@
 import {AuthenticationComponent, registerAuthenticationStrategy} from '@loopback/authentication';
 import {BootMixin} from '@loopback/boot';
 import {ApplicationConfig} from '@loopback/core';
-import {RestApplication} from '@loopback/rest';
+import {RestApplication, RestBindings} from '@loopback/rest';
 import {RestExplorerBindings, RestExplorerComponent} from '@loopback/rest-explorer';
 import path from 'path';
 import {JwtAuthenticationStrategy} from './auth/jwt.strategy';
@@ -9,6 +9,7 @@ import {runMigrations} from './migrate';
 import {DbService} from './services/db.service';
 import {MaintenanceService} from './services/maintenance.service';
 import {OtpService} from './services/otp.service';
+import {PlacesService} from './services/places.service';
 import {createSmsProvider, SMS_PROVIDER} from './services/sms.service';
 import {SyncService} from './services/sync.service';
 import {TelegramService} from './services/telegram.service';
@@ -25,6 +26,9 @@ export class SyriaOmApiApplication extends BootMixin(RestApplication) {
       paths: {},
     });
 
+    // Bookmark lists are sent whole (PUT /me/lists): up to 10 MB of KML, with room for the JSON around it.
+    this.bind(RestBindings.REQUEST_BODY_PARSER_OPTIONS).to({limit: '12mb'});
+
     this.component(RestExplorerComponent);
     this.configure(RestExplorerBindings.COMPONENT).to({path: '/explorer'});
 
@@ -38,6 +42,7 @@ export class SyriaOmApiApplication extends BootMixin(RestApplication) {
     this.service(SyncService);
     this.service(MaintenanceService);
     this.service(TelegramService);
+    this.service(PlacesService);
     this.bind(SMS_PROVIDER).to(createSmsProvider());
 
     this.static('/admin', path.join(__dirname, '../../public/admin'));
