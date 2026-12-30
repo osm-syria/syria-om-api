@@ -8,6 +8,7 @@ import {JwtAuthenticationStrategy} from './auth/jwt.strategy';
 import {runMigrations} from './migrate';
 import {DbService} from './services/db.service';
 import {MaintenanceService} from './services/maintenance.service';
+import {MapUpdateService} from './services/map-update.service';
 import {OtpService} from './services/otp.service';
 import {PlacesService} from './services/places.service';
 import {createSmsProvider, SMS_PROVIDER} from './services/sms.service';
@@ -42,6 +43,7 @@ export class SyriaOmApiApplication extends BootMixin(RestApplication) {
     this.service(SyncService);
     this.service(MaintenanceService);
     this.service(TelegramService);
+    this.service(MapUpdateService);
     this.service(PlacesService);
     this.bind(SMS_PROVIDER).to(createSmsProvider());
 
@@ -55,6 +57,7 @@ export class SyriaOmApiApplication extends BootMixin(RestApplication) {
     this.onStop(async () => {
       const maintenance = await this.get<MaintenanceService>('services.MaintenanceService');
       maintenance.stopTimer();
+      (await this.get<MapUpdateService>('services.MapUpdateService')).stopTimer();
       (await this.get<TelegramService>('services.TelegramService')).stop();
       const db = await this.get<DbService>('services.DbService');
       await db.close();
@@ -70,5 +73,6 @@ export class SyriaOmApiApplication extends BootMixin(RestApplication) {
     const maintenance = await this.get<MaintenanceService>('services.MaintenanceService');
     await maintenance.start();
     (await this.get<TelegramService>('services.TelegramService')).start();
+    (await this.get<MapUpdateService>('services.MapUpdateService')).start();
   }
 }

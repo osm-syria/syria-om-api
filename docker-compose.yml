@@ -22,6 +22,9 @@ services:
       DATABASE_URL: postgres://syriaom:${DB_PASSWORD:-syriaom}@db:5432/syriaom
     ports:
       - "3000:3000"
+    # The map update's status and the published version, for the dashboard and the admin alerts.
+    volumes:
+      - ./maps-pipeline:/app/maps-pipeline:ro
     depends_on:
       db:
         condition: service_healthy

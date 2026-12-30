@@ -20,7 +20,7 @@ HTTP redirects to HTTPS (Let's Encrypt, renewed by `certbot.timer`). `ufw` allow
 - PostgreSQL 16 + PostGIS from Ubuntu, database `syriaom` owned by the role `syriaom`, local connections only.
   Migrations run when the API starts.
 - `/root/syria-om-credentials.txt` (root only): database password, JWT secret, dashboard admin phone and password.
-- `syria-maps-update.timer`: monthly Organic Maps map update (see `maps-pipeline/README.md`).
+- `syria-maps-update.timer`: weekly Organic Maps map update (see `maps-pipeline/README.md`).
 
 ## Updating the API
 

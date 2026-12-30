@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Monthly map update: publishes the newest Organic Maps data for Syria on our map server (see update_from_om.py).
+# Weekly map update: publishes the newest Organic Maps data for Syria on our map server (see update_from_om.py).
 # Run by systemd/syria-maps-update.timer or cron. Creates its Python venv (with blake3) on the first run.
 #
 #   ./update-maps.sh               # publish the newest version if there is one

@@ -1,10 +1,10 @@
-# Monthly, on the first Friday of the month at night (server time, set the VPS to Asia/Damascus);
-# catches up after downtime.
+# Weekly, on Friday at night (server time, set the VPS to Asia/Damascus); catches up after downtime.
+# Organic Maps releases maps on no fixed day: a monthly run could leave a new version unpublished for weeks.
 [Unit]
-Description=Syria Organic Maps: monthly map data update
+Description=Syria Organic Maps: weekly map data update
 
 [Timer]
-OnCalendar=Fri *-*-01..07 03:00:00
+OnCalendar=Fri *-*-* 03:00:00
 RandomizedDelaySec=30min
 Persistent=true
 

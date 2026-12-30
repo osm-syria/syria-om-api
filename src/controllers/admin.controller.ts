@@ -4,6 +4,7 @@ import {get, HttpErrors, param, patch, post, put, requestBody} from '@loopback/r
 import {SecurityBindings, securityId, UserProfile} from '@loopback/security';
 import {requireAdmin} from '../auth/jwt.strategy';
 import {DbService} from '../services/db.service';
+import {MapUpdateService} from '../services/map-update.service';
 import {mapSession, SESSION_COLS, sessionGeoJson, sessionPoints, SessionRow} from '../services/session-queries';
 import {TokenService} from '../services/token.service';
 import {
@@ -65,6 +66,7 @@ export class AdminController {
     @service(DbService) private db: DbService,
     @service(UserService) private users: UserService,
     @service(TokenService) private tokens: TokenService,
+    @service(MapUpdateService) private mapUpdate: MapUpdateService,
   ) {
     requireAdmin(profile);
   }
@@ -403,5 +405,11 @@ export class AdminController {
       [userId ?? null, clamp(limit, 100, 1000), Math.max(offset ?? 0, 0)],
     );
     return page(rows, ({total_count, ...r}) => r);
+  }
+
+  /** The map data the app downloads, and the last run of its weekly update from Organic Maps. */
+  @get('/admin/maps')
+  async maps() {
+    return this.mapUpdate.state();
   }
 }

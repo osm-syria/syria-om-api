@@ -39,6 +39,20 @@ export interface ShareLinkStats {
   installs: number;
 }
 
+/** The map data the app downloads and the last run of its weekly update (GET /admin/maps). */
+export interface MapState {
+  publishedVersion: number | null;
+  publishedDate: string | null;
+  lastRun: {
+    ranAt: string;
+    result: 'published' | 'up_to_date' | 'not_published' | 'error';
+    upstreamVersion?: number;
+    message?: string;
+    newTypes?: string[];
+  } | null;
+  problem: 'failed' | 'not_published' | 'no_recent_run' | null;
+}
+
 export interface Stats {
   totals: Totals;
   daily: DailyStat[];

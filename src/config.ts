@@ -21,4 +21,12 @@ export const config = {
   // Sign-in through a Telegram bot (off when either is empty). Username without the @.
   telegramBotToken: env('TELEGRAM_BOT_TOKEN', ''),
   telegramBotUsername: env('TELEGRAM_BOT_USERNAME', '').replace(/^@/, ''),
+  // Telegram ids (the bot answers /id) of admins to alert, besides admins who signed in with Telegram.
+  adminTelegramChatIds: env('ADMIN_TELEGRAM_CHAT_IDS', '')
+    .split(',')
+    .map(id => id.trim())
+    .filter(Boolean),
+  // Written by maps-pipeline (relative to the working directory, the repo in production).
+  mapsStatusFile: env('MAPS_STATUS_FILE', 'maps-pipeline/update-status.json'),
+  mapsDataVersionFile: env('MAPS_DATA_VERSION_FILE', 'maps-pipeline/out/data_version.json'),
 };

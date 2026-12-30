@@ -41,7 +41,8 @@ interface TgUpdate {
 @injectable({scope: BindingScope.SINGLETON})
 export class TelegramService {
   private running = false;
-  private abort?: AbortController;
+  // One per request in flight: long polling and alerts run at the same time.
+  private readonly requests = new Set<AbortController>();
 
   constructor(@service(DbService) private db: DbService) {}
 
@@ -119,7 +120,16 @@ export class TelegramService {
 
   stop(): void {
     this.running = false;
-    this.abort?.abort();
+    for (const request of this.requests) request.abort();
+  }
+
+  /** A message from the API to Telegram users who talked to the bot (admin alerts); failures are logged. */
+  async notify(chatIds: string[], text: string): Promise<void> {
+    for (const chatId of chatIds) {
+      await this.call('sendMessage', {chat_id: chatId, text}, 15000).catch(e =>
+        console.error('Telegram notify failed:', (e as Error).message),
+      );
+    }
   }
 
   private async pollLoop(): Promise<void> {
@@ -178,6 +188,12 @@ export class TelegramService {
         t('✅ تم! عُد إلى تطبيق خرائط سوريا، لقد سجّلت الدخول.', '✅ Done! Go back to Syria Organic Maps, you are signed in.'),
         {remove_keyboard: true},
       );
+      return;
+    }
+
+    // The id to put in ADMIN_TELEGRAM_CHAT_IDS for alerts.
+    if (/^\/id(?:@\w+)?$/.test(m.text?.trim() ?? '')) {
+      await this.send(m.chat.id, t(`معرّفك على تيليغرام: ${from.id}`, `Your Telegram id: ${from.id}`));
       return;
     }
 
@@ -246,20 +262,22 @@ export class TelegramService {
   }
 
   private async call<T>(method: string, body: object, timeoutMs: number): Promise<T> {
-    this.abort = new AbortController();
-    const timer = setTimeout(() => this.abort?.abort(), timeoutMs);
+    const request = new AbortController();
+    this.requests.add(request);
+    const timer = setTimeout(() => request.abort(), timeoutMs);
     try {
       const res = await fetch(`https://api.telegram.org/bot${config.telegramBotToken}/${method}`, {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify(body),
-        signal: this.abort.signal,
+        signal: request.signal,
       });
       const json = (await res.json()) as {ok: boolean; result: T; description?: string};
       if (!json.ok) throw new Error(`${method}: ${json.description ?? res.status}`);
       return json.result;
     } finally {
       clearTimeout(timer);
+      this.requests.delete(request);
     }
   }
 }

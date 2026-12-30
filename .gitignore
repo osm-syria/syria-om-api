@@ -6,6 +6,7 @@ maps-pipeline/work/
 maps-pipeline/out/
 maps-pipeline/.venv/
 maps-pipeline/.update.lock
+maps-pipeline/update-status.json
 __pycache__/
 .cache/
 admin/node_modules/

@@ -1,7 +1,7 @@
-# Publishes the newest Organic Maps data for Syria (run monthly by syria-maps-update.timer).
-# Install: see maps-pipeline/README.md, "Monthly update on the server". Paths assume the repo in /opt/syria-om-api.
+# Publishes the newest Organic Maps data for Syria (run weekly by syria-maps-update.timer).
+# Install: see maps-pipeline/README.md, "Weekly update on the server". Paths assume the repo in /opt/syria-om-api.
 [Unit]
-Description=Syria Organic Maps: monthly map data update
+Description=Syria Organic Maps: weekly map data update
 Wants=network-online.target
 After=network-online.target
 

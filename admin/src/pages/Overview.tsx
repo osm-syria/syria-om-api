@@ -2,6 +2,7 @@ import {useQuery} from '@tanstack/react-query';
 import {useState} from 'react';
 import {Link, useNavigate} from 'react-router';
 import {q} from '../api/queries';
+import type {MapState} from '../api/types';
 import {Kpi, PageHeader, Segmented, SessionStatusPill, UserLabel} from '../components/Bits';
 import {Road, Roundabout} from '../components/Brand';
 import {DailyChart} from '../components/DailyChart';
@@ -19,6 +20,7 @@ export default function Overview() {
   const stats = useQuery(q.stats(days));
   const recent = useQuery(q.sessions(RECENT));
   const live = useQuery(q.live(15));
+  const maps = useQuery(q.maps());
   const totals = stats.data?.totals;
   const links = stats.data?.shareLinks;
   const places = stats.data?.devicePlaces;
@@ -98,6 +100,8 @@ export default function Overview() {
         </div>
       </section>
 
+      <MapDataCard state={maps.data} />
+
       <div className="grid-2">
         <section className="card">
           <header className="card-head">
@@ -159,5 +163,61 @@ export default function Overview() {
         </section>
       </div>
     </div>
+  );
+}
+
+const RESULT_PILL = {published: 'green', up_to_date: 'green', not_published: 'amber', error: 'red'} as const;
+
+/** The date in a map data version (YYMMDD, e.g. 261222), as YYYY-MM-DD. */
+const versionDate = (v: number) => {
+  const m = /^(\d\d)(\d\d)(\d\d)$/.exec(String(v));
+  return m ? `20${m[1]}-${m[2]}-${m[3]}` : null;
+};
+
+/** The published map version and the last weekly update run, with a warning when it needs a look. */
+function MapDataCard({state}: {state: MapState | undefined}) {
+  const {t, fmt} = usePrefs();
+  const run = state?.lastRun;
+  const dash = <span className="skeleton" style={{width: 64, height: 26}} />;
+  const version = (v: number | null | undefined) =>
+    v ? (
+      <>
+        {v} <small>{fmt.date(versionDate(v))}</small>
+      </>
+    ) : (
+      '–'
+    );
+  return (
+    <section className="card">
+      <header className="card-head">
+        <h2>{t('mapData')}</h2>
+        <small>{t('mapDataHint')}</small>
+      </header>
+      {state?.problem && <p className="notice">{t(`mapProblem_${state.problem}` as const)}</p>}
+      {run?.message && state?.problem && (
+        <p className="notice">
+          <code dir="ltr">{run.message}</code>
+        </p>
+      )}
+      <div className="kpis">
+        <Kpi icon="leaf" label={t('mapPublished')} value={state ? version(state.publishedVersion) : dash} accent />
+        <Kpi icon="download" label={t('mapUpstream')} value={state ? version(run?.upstreamVersion) : dash} />
+        <Kpi
+          icon="clock"
+          label={t('mapLastRun')}
+          value={state ? (run ? fmt.relative(run.ranAt) : t('mapNoRun')) : dash}
+          hint={
+            run && (
+              <span className={`pill ${RESULT_PILL[run.result]}`}>{t(`mapResult_${run.result}` as const)}</span>
+            )
+          }
+        />
+      </div>
+      {!!run?.newTypes?.length && (
+        <p className="muted">
+          {t('mapNewTypes')} <code>{run.newTypes.join(', ')}</code>
+        </p>
+      )}
+    </section>
   );
 }

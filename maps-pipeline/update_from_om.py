@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Publishes the newest Organic Maps map data for Syria on our map server, if there is a newer one.
 
-Run monthly (see update-maps.sh and systemd/). Steps:
+Run weekly (see update-maps.sh and systemd/). Steps:
   1. The newest data version is the "v" of data/countries.json on the Organic Maps master branch (the CDN's own
      data_version.json is not maintained).
   2. If it is newer than what we publish, World.mwm, WorldCoasts.mwm and Syria.mwm of that version are downloaded
@@ -11,10 +11,16 @@ Run monthly (see update-maps.sh and systemd/). Steps:
   4. Old version folders are deleted, except the newest KEEP_VERSIONS and those in pinned-versions.txt (the
      versions bundled in shipped APKs: a fresh install downloads its bundled version on the first start).
 
-Safety: a map stores its feature types as positions in data/types.txt. If the Organic Maps list differs from the
-one our app was built with (app-types.txt next to this script), the new version is downloaded but not published,
+Safety: a map stores its feature types as positions in data/types.txt, and the app reads them with the list it was
+built with (app-types.txt next to this script). Organic Maps keeps positions stable: a new type takes a free
+position ("mapswithme" in the list), which an older app reads as a placeholder type and does not show. So a new
+version is published when the lists differ only that way (the new types are logged). Any other difference, such as
+a position that changed meaning or new positions at the end, means the new version is downloaded but not published,
 and the script exits with code 3: publish it after an app update (copy the app's data/types.txt here) or with
 --publish-anyway.
+
+Each run (not --dry-run) writes update-status.json next to this script, outside the served folder: the admin panel
+shows it, and the API sends the admins a Telegram message when a run failed or did not publish.
 
 Requires Python 3.9+ and the blake3 package (pip install blake3).
 Exit codes: 0 published or already up to date, 1 error, 3 downloaded but not published (types differ).
@@ -31,6 +37,11 @@ import urllib.request
 HERE = os.path.dirname(os.path.abspath(__file__))
 WORLD_IDS = ["World", "WorldCoasts"]
 USER_AGENT = "syria-om-maps-updater/1.0"
+# A free position in types.txt: the app maps it to its placeholder type (Classificator::GetStubType).
+STUB_TYPE = "mapswithme"
+STATUS_FILE = os.path.join(HERE, "update-status.json")
+# What the last run did, written to STATUS_FILE when it ends.
+status = {}
 
 
 def log(*parts):
@@ -100,15 +111,35 @@ def write_atomically(path, text):
     os.replace(path + ".tmp", path)
 
 
-def types_match(types_url):
-    """Whether the Organic Maps type list equals the one our app was built with (None: cannot tell)."""
+def compare_types(ours, upstream):
+    """Compares two types.txt line lists: (types our app does not show, differences it cannot read).
+
+    A leading '*' only marks the main name of a type, which does not change the type an index stands for."""
+    ours = [line.strip().lstrip("*") for line in ours if line.strip()]
+    upstream = [line.strip().lstrip("*") for line in upstream if line.strip()]
+    unknown, conflicts = [], []
+    for i, (mine, theirs) in enumerate(zip(ours, upstream)):
+        if mine == theirs or theirs == STUB_TYPE:
+            # A type removed upstream: new maps no longer use its position.
+            continue
+        if mine == STUB_TYPE:
+            unknown.append(theirs)
+        else:
+            conflicts.append(f"line {i + 1}: {mine} is now {theirs}")
+    # An index past the end of the app's list is an invalid type for it.
+    conflicts += [f"line {i + 1}: new {t}" for i, t in enumerate(upstream[len(ours):], start=len(ours))]
+    return unknown, conflicts
+
+
+def check_types(types_url):
+    """(types our app does not show, differences it cannot read), or None when app-types.txt is missing."""
     app_types = os.path.join(HERE, "app-types.txt")
     if not os.path.exists(app_types):
         log("WARNING: app-types.txt missing, the map/app type compatibility is not checked")
         return None
-    with open(app_types, "rb") as f:
-        ours = f.read().replace(b"\r\n", b"\n")
-    return fetch(types_url).replace(b"\r\n", b"\n") == ours
+    with open(app_types, encoding="utf-8") as f:
+        ours = f.read().splitlines()
+    return compare_types(ours, fetch(types_url).decode("utf-8").splitlines())
 
 
 def cleanup(out_dir, keep, current):
@@ -145,10 +176,13 @@ def main():
     out_dir = os.path.abspath(args.out)
     os.makedirs(os.path.join(out_dir, "maps"), exist_ok=True)
     current = published_version(out_dir)
+    status.update(publishedVersion=current)
     latest = args.version or int(json.loads(fetch(f"{args.repo_raw}/data/countries.json"))["v"])
+    status.update(upstreamVersion=latest)
     log(f"published version {current}, Organic Maps version {latest}")
     if latest <= current and not args.version:
         log("up to date")
+        status.update(result="up_to_date")
         return 0
     if args.dry_run:
         log(f"would publish {latest}")
@@ -158,8 +192,7 @@ def main():
     tree = prune(json.loads(fetch(f"{args.cdn}/maps/{latest}/countries.json")), wanted)
     found = {leaf["id"] for leaf in leaves(tree)} if tree else set()
     if found != wanted:
-        log(f"ERROR: version {latest} has no {sorted(wanted - found)}")
-        return 1
+        return fail(f"version {latest} has no {sorted(wanted - found)}")
 
     # Downloaded next to the final folder, so publishing is a rename on the same file system.
     staging = os.path.join(out_dir, "maps", f".staging-{latest}")
@@ -180,9 +213,8 @@ def main():
         size = os.path.getsize(path)
         actual_hash = blake3_base64(path, num_bytes)
         if size != leaf["s"] or actual_hash != expected_hash:
-            log(f"ERROR: {leaf['id']}.mwm does not match: size {size}/{leaf['s']}, hash {actual_hash}/{expected_hash}")
             os.remove(path)
-            return 1
+            return fail(f"{leaf['id']}.mwm does not match: size {size}/{leaf['s']}, hash {actual_hash}/{expected_hash}")
         log(f"{leaf['id']}.mwm verified")
 
     tree["v"] = latest
@@ -193,23 +225,47 @@ def main():
     os.replace(staging, final)
     log(f"stored {final}")
 
-    match = types_match(f"{args.repo_raw}/data/types.txt")
-    if match is False and not args.publish_anyway:
-        log("NOT PUBLISHED: the Organic Maps type list (data/types.txt) differs from app-types.txt. Update the "
-            "app first, copy its data/types.txt to app-types.txt, then run again (or use --publish-anyway).")
+    types = check_types(f"{args.repo_raw}/data/types.txt")
+    unknown, conflicts = types or ([], [])
+    if conflicts and not args.publish_anyway:
+        message = (f"the Organic Maps type list (data/types.txt) changed in a way our app cannot read: "
+                   f"{'; '.join(conflicts[:10])}. Update the app first, copy its data/types.txt to app-types.txt, "
+                   f"then run again (or use --publish-anyway).")
+        log(f"NOT PUBLISHED: {message}")
+        status.update(result="not_published", message=message)
         return 3
+    if unknown:
+        log(f"new types the current app does not show: {', '.join(unknown)}")
+        status.update(newTypes=unknown)
 
     # The app reads data_version.json first, then maps/<v>/countries.json: bump it last.
     write_atomically(os.path.join(out_dir, "countries.json"), countries_json)
     write_atomically(os.path.join(out_dir, "data_version.json"), json.dumps([{"0": latest}]))
     log(f"PUBLISHED version {latest}")
+    status.update(result="published", publishedVersion=latest)
     cleanup(out_dir, args.keep, latest)
     return 0
 
 
+def fail(message):
+    log(f"ERROR: {message}")
+    status.update(result="error", message=message)
+    return 1
+
+
+def write_status():
+    status["ranAt"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    try:
+        write_atomically(STATUS_FILE, json.dumps(status, ensure_ascii=False, indent=1))
+    except OSError as e:
+        log(f"WARNING: cannot write {STATUS_FILE}: {e}")
+
+
 if __name__ == "__main__":
     try:
-        sys.exit(main())
+        code = main()
     except Exception as e:  # noqa: BLE001 - logged for the timer / cron output
-        log(f"ERROR: {type(e).__name__}: {e}")
-        sys.exit(1)
+        code = fail(f"{type(e).__name__}: {e}")
+    if "--dry-run" not in sys.argv[1:] and status.get("result"):
+        write_status()
+    sys.exit(code)

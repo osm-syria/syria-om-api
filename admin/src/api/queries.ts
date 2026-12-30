@@ -15,6 +15,7 @@ import type {
   ActivityEvent,
   ActivityType,
   LivePosition,
+  MapState,
   Order,
   Page,
   PasswordResult,
@@ -75,6 +76,7 @@ function dayIso(day: string, tz: string, endOfDay = false): string | undefined {
 export const q = {
   me: () => queryOptions({queryKey: ['me'], queryFn: () => api<Profile>('/admin/me'), staleTime: 5 * 60_000}),
   stats: (days: number) => queryOptions({queryKey: ['stats', days], queryFn: () => api<Stats>('/admin/stats', {query: {days}})}),
+  maps: () => queryOptions({queryKey: ['maps'], queryFn: () => api<MapState>('/admin/maps')}),
   users: (f: UserFilters) =>
     queryOptions({
       queryKey: ['users', f],
