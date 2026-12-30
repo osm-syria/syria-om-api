@@ -32,6 +32,17 @@ export interface DevicePlacesStats {
   list_users: number;
 }
 
+/** Trips by battery setting at their start (GET /admin/stats), for the app's "Unrestricted" notice. */
+export interface BatteryStat {
+  mode: 'unrestricted' | 'optimized' | 'restricted' | 'unknown';
+  trips: number;
+  /** Users whose latest trip over these days started with this setting. */
+  users: number;
+  trips_with_gaps: number;
+  gaps: number;
+  restarts: number;
+}
+
 export interface ShareLinkStats {
   views: number;
   downloads: number;
@@ -58,6 +69,7 @@ export interface Stats {
   daily: DailyStat[];
   shareLinks: ShareLinkStats;
   devicePlaces: DevicePlacesStats;
+  battery: BatteryStat[];
 }
 
 export type UserStatus = 'active' | 'blocked';

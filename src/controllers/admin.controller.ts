@@ -195,7 +195,35 @@ export class AdminController {
               (SELECT count(DISTINCT user_id)::int FROM bookmark_lists WHERE deleted_at IS NULL) AS list_users`,
       [String(clamp(days, 30, 365))],
     );
-    return {totals, daily, shareLinks, devicePlaces};
+    // Battery setting at the start of the trips over the same days, to see whether the app's notice helps:
+    // users by the setting of their latest trip, and the trips' gaps (over a minute between two points of one
+    // segment, so pauses do not count) and restarts after Android stopped the app.
+    const battery = await this.db.query(
+      `WITH trips AS (
+         SELECT session_id, user_id, started_at, restarts, COALESCE(mode_at_start, 'unknown') AS mode
+         FROM recording_battery WHERE started_at >= (now() - ($1 || ' days')::interval)::date
+       ), latest AS (
+         SELECT DISTINCT ON (user_id) user_id, mode FROM trips ORDER BY user_id, started_at DESC
+       ), gaps AS (
+         SELECT session_id, count(*) FILTER (WHERE gap > interval '60 seconds')::int AS gaps
+         FROM (SELECT p.session_id,
+                      p.recorded_at - lag(p.recorded_at) OVER (PARTITION BY p.session_id, p.segment_id
+                                                               ORDER BY p.recorded_at) AS gap
+               FROM location_points p JOIN trips t ON t.session_id = p.session_id
+               WHERE p.recorded_at >= (now() - ($1 || ' days')::interval)::date) g
+         GROUP BY session_id
+       )
+       SELECT t.mode,
+              count(*)::int AS trips,
+              (SELECT count(*)::int FROM latest l WHERE l.mode = t.mode) AS users,
+              count(*) FILTER (WHERE COALESCE(g.gaps, 0) > 0)::int AS trips_with_gaps,
+              COALESCE(sum(g.gaps), 0)::int AS gaps,
+              COALESCE(sum(t.restarts), 0)::int AS restarts
+       FROM trips t LEFT JOIN gaps g ON g.session_id = t.session_id
+       GROUP BY t.mode ORDER BY trips DESC`,
+      [String(clamp(days, 30, 365))],
+    );
+    return {totals, daily, shareLinks, devicePlaces, battery};
   }
 
   @get('/admin/users')

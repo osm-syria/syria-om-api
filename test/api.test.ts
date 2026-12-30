@@ -182,6 +182,10 @@ describe('API (integration)', function () {
     expect(stats.body.shareLinks.views).to.be.greaterThanOrEqual(2);
     expect(stats.body.shareLinks.downloads).to.be.greaterThanOrEqual(1);
     expect(stats.body.shareLinks.installs).to.be.greaterThanOrEqual(1);
+    // Trips by battery setting at their start, with their users, gaps and restarts.
+    const unrestricted = stats.body.battery.find((b: {mode: string}) => b.mode === 'unrestricted');
+    expect(unrestricted.trips).to.be.greaterThanOrEqual(1);
+    expect(unrestricted).to.have.properties('users', 'trips_with_gaps', 'gaps', 'restarts');
     const auth = `Bearer ${login.body.accessToken}`;
     const users = await client.get('/admin/users?q=' + phone.slice(-6)).set('Authorization', auth).expect(200);
     expect(users.body.items.some((u: {id: string}) => u.id === userId)).to.be.true();

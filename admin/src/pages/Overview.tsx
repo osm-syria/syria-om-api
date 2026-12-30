@@ -2,7 +2,7 @@ import {useQuery} from '@tanstack/react-query';
 import {useState} from 'react';
 import {Link, useNavigate} from 'react-router';
 import {q} from '../api/queries';
-import type {MapState} from '../api/types';
+import type {BatteryStat, MapState} from '../api/types';
 import {Kpi, PageHeader, Segmented, SessionStatusPill, UserLabel} from '../components/Bits';
 import {Road, Roundabout} from '../components/Brand';
 import {DailyChart} from '../components/DailyChart';
@@ -100,6 +100,8 @@ export default function Overview() {
         </div>
       </section>
 
+      <BatteryCard rows={stats.data?.battery} days={days} />
+
       <MapDataCard state={maps.data} />
 
       <div className="grid-2">
@@ -163,6 +165,68 @@ export default function Overview() {
         </section>
       </div>
     </div>
+  );
+}
+
+const BATTERY_PILL = {unrestricted: 'green', optimized: 'amber', restricted: 'red', unknown: ''} as const;
+
+/** Trips by battery setting at their start, with their gaps: shows whether the app's notice helps. */
+function BatteryCard({rows, days}: {rows: BatteryStat[] | undefined; days: number}) {
+  const {t, fmt} = usePrefs();
+  const sum = (k: 'trips' | 'users') => rows?.reduce((s, r) => s + r[k], 0) ?? 0;
+  const trips = sum('trips');
+  const users = sum('users');
+  const share = (n: number, total: number) => (total ? ` (${Math.round((n * 100) / total)}%)` : '');
+  return (
+    <section className="card">
+      <header className="card-head">
+        <h2>{t('batteryCard')}</h2>
+        <small>
+          {fmt.num(days)} {t('days')}
+        </small>
+      </header>
+      <p className="muted">{t('batteryCardHint')}</p>
+      {!rows ? (
+        <div className="skeleton" style={{height: 120}} />
+      ) : rows.length === 0 ? (
+        <p className="muted">{t('bEmpty')}</p>
+      ) : (
+        <div className="table-scroll">
+          <table className="table">
+            <thead>
+              <tr>
+                <th>{t('bMode')}</th>
+                <th>{t('bUsers')}</th>
+                <th>{t('bTrips')}</th>
+                <th>{t('bTripsWithGaps')}</th>
+                <th>{t('bGaps')}</th>
+                <th>{t('bRestarts')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map(r => (
+                <tr key={r.mode}>
+                  <td>
+                    <span className={`pill ${BATTERY_PILL[r.mode]}`}>{t(`battery_${r.mode}`)}</span>
+                  </td>
+                  <td>
+                    <bdi>{fmt.num(r.users) + share(r.users, users)}</bdi>
+                  </td>
+                  <td>
+                    <bdi>{fmt.num(r.trips) + share(r.trips, trips)}</bdi>
+                  </td>
+                  <td>
+                    <bdi>{fmt.num(r.trips_with_gaps) + share(r.trips_with_gaps, r.trips)}</bdi>
+                  </td>
+                  <td>{fmt.num(r.gaps)}</td>
+                  <td>{fmt.num(r.restarts)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
   );
 }
 
