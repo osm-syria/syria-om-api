@@ -1,7 +1,10 @@
-"""Tests of the map/app type compatibility check: python -m unittest test_update_from_om (in maps-pipeline/)."""
+"""Tests of update_from_om.py: python -m unittest test_update_from_om (in maps-pipeline/)."""
+import json
+import os
+import tempfile
 import unittest
 
-from update_from_om import compare_types
+from update_from_om import COUNTRY_IDS, compare_types, prune, published_ids
 
 
 class CompareTypesTest(unittest.TestCase):
@@ -33,6 +36,32 @@ class CompareTypesTest(unittest.TestCase):
     def test_blank_lines_and_windows_line_ends_are_ignored(self):
         upstream = [line + "\r" for line in self.OURS] + [""]
         self.assertEqual(compare_types(self.OURS, upstream), ([], []))
+
+
+class CountriesTest(unittest.TestCase):
+    TREE = {"id": "Countries", "g": [
+        {"id": "World", "s": 1}, {"id": "WorldCoasts", "s": 1}, {"id": "Syria", "s": 1}, {"id": "Lebanon", "s": 1},
+        {"id": "Iraq", "affiliations": ["Iraq"], "g": [{"id": "Iraq_North", "s": 1}, {"id": "Iraq_South", "s": 1}]},
+        {"id": "Turkey", "g": [{"id": "Turkey_Aegean Region", "s": 1}, {"id": "Turkey_Mediterranean Region", "s": 1}]},
+    ]}
+
+    def test_country_list(self):
+        self.assertEqual(COUNTRY_IDS[0], "Syria")
+        self.assertIn("Turkey_Southeastern Anatolia Region", COUNTRY_IDS)
+        self.assertNotIn("Turkey_Aegean Region", COUNTRY_IDS)
+
+    def test_prune_keeps_groups_of_the_wanted_regions(self):
+        tree = prune(self.TREE, {"Syria", "Iraq_North", "Turkey_Mediterranean Region"})
+        self.assertEqual([c["id"] for c in tree["g"]], ["Syria", "Iraq", "Turkey"])
+        self.assertEqual(tree["g"][1], {"id": "Iraq", "affiliations": ["Iraq"], "g": [{"id": "Iraq_North", "s": 1}]})
+        self.assertEqual(tree["g"][2]["g"], [{"id": "Turkey_Mediterranean Region", "s": 1}])
+
+    def test_published_ids(self):
+        with tempfile.TemporaryDirectory() as out:
+            self.assertEqual(published_ids(out), set())
+            with open(os.path.join(out, "countries.json"), "w", encoding="utf-8") as f:
+                json.dump(prune(self.TREE, {"World", "Syria", "Iraq_South"}), f)
+            self.assertEqual(published_ids(out), {"World", "Syria", "Iraq_South"})
 
 
 if __name__ == "__main__":

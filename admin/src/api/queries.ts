@@ -14,7 +14,15 @@ import {api} from './client';
 import type {
   ActivityEvent,
   ActivityType,
+  DeviceVersions,
   LivePosition,
+  NotificationAudience,
+  NotificationBody,
+  NotificationFilterSet,
+  NotificationOptions,
+  NotificationReach,
+  NotificationRules,
+  SentNotification,
   MapState,
   Order,
   Page,
@@ -40,6 +48,9 @@ const paging = ({page, pageSize}: Paging) => ({limit: pageSize, offset: (page - 
 
 export interface UserFilters extends Paging {
   q: string;
+  /** Users with a device on this release, or on one older than versionBefore. */
+  version: string;
+  versionBefore: string;
   sort: string;
   order: Order;
 }
@@ -77,11 +88,45 @@ export const q = {
   me: () => queryOptions({queryKey: ['me'], queryFn: () => api<Profile>('/admin/me'), staleTime: 5 * 60_000}),
   stats: (days: number) => queryOptions({queryKey: ['stats', days], queryFn: () => api<Stats>('/admin/stats', {query: {days}})}),
   maps: () => queryOptions({queryKey: ['maps'], queryFn: () => api<MapState>('/admin/maps')}),
+  notificationOptions: () =>
+    queryOptions({
+      queryKey: ['notificationOptions'],
+      queryFn: () => api<NotificationOptions>('/admin/notifications/options'),
+      staleTime: Infinity,
+    }),
+  notifications: (f: Paging) =>
+    queryOptions({
+      queryKey: ['notifications', f],
+      queryFn: ({signal}) => api<Page<SentNotification>>('/admin/notifications', {signal, query: paging(f)}),
+    }),
+  notificationReach: (audience: NotificationAudience) =>
+    queryOptions({
+      queryKey: ['notificationReach', audience],
+      queryFn: ({signal}) =>
+        api<NotificationReach>('/admin/notifications/reach', {method: 'POST', signal, body: JSON.stringify({audience})}),
+    }),
+  notificationFilters: () =>
+    queryOptions({
+      queryKey: ['notificationFilters'],
+      queryFn: () => api<NotificationFilterSet[]>('/admin/notification-filters'),
+    }),
+  deviceVersions: () =>
+    queryOptions({queryKey: ['deviceVersions'], queryFn: () => api<DeviceVersions>('/admin/devices/versions')}),
   users: (f: UserFilters) =>
     queryOptions({
       queryKey: ['users', f],
       queryFn: ({signal}) =>
-        api<Page<User>>('/admin/users', {signal, query: {q: f.q, sort: f.sort, order: f.order, ...paging(f)}}),
+        api<Page<User>>('/admin/users', {
+          signal,
+          query: {
+            q: f.q,
+            version: f.version,
+            versionBefore: f.versionBefore,
+            sort: f.sort,
+            order: f.order,
+            ...paging(f),
+          },
+        }),
     }),
   user: (id: string) =>
     queryOptions({queryKey: ['user', id], queryFn: ({signal}) => api<UserDetail>(`/admin/users/${id}`, {signal})}),
@@ -219,5 +264,40 @@ export function useSetUserPassword() {
       void client.invalidateQueries({queryKey: ['users']});
       void client.invalidateQueries({queryKey: ['user', id]});
     },
+  });
+}
+
+/** Sends a notification, or a test to the admin's own devices. The same requestId twice creates it once. */
+export function useSendNotification() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: NotificationBody) =>
+      api<{id: string; created: boolean}>('/admin/notifications', {method: 'POST', body: JSON.stringify(body)}),
+    onSettled: () => void client.invalidateQueries({queryKey: ['notifications']}),
+  });
+}
+
+export function useCancelNotification() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api<{cancelled: boolean}>(`/admin/notifications/${id}/cancel`, {method: 'POST'}),
+    onSettled: () => void client.invalidateQueries({queryKey: ['notifications']}),
+  });
+}
+
+export function useSaveFilterSet() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: {name: string; audience: NotificationAudience; rules: NotificationRules}) =>
+      api<NotificationFilterSet>('/admin/notification-filters', {method: 'POST', body: JSON.stringify(body)}),
+    onSettled: () => void client.invalidateQueries({queryKey: ['notificationFilters']}),
+  });
+}
+
+export function useDeleteFilterSet() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api<void>(`/admin/notification-filters/${id}`, {method: 'DELETE'}),
+    onSettled: () => void client.invalidateQueries({queryKey: ['notificationFilters']}),
   });
 }

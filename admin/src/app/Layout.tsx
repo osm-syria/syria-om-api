@@ -18,6 +18,7 @@ const NAV: {to: string; page: PageName; icon: IconName; label: StringKey}[] = [
   {to: '/sessions', page: 'sessions', icon: 'route', label: 'navSessions'},
   {to: '/activity', page: 'activity', icon: 'activity', label: 'navActivity'},
   {to: '/sync', page: 'sync', icon: 'sync', label: 'navSync'},
+  {to: '/notifications', page: 'notifications', icon: 'bell', label: 'navNotifications'},
   {to: '/settings', page: 'settings', icon: 'settings', label: 'navSettings'},
 ];
 

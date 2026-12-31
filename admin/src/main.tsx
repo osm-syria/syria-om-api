@@ -34,6 +34,7 @@ const router = createHashRouter([
       {path: 'sessions', element: <Pages.Sessions />},
       {path: 'activity', element: <Pages.Activity />},
       {path: 'sync', element: <Pages.Sync />},
+      {path: 'notifications', element: <Pages.Notifications />},
       {path: 'settings', element: <Pages.Settings />},
       {path: 'profile', element: <Pages.Profile />},
       {path: '*', element: <NotFound />},

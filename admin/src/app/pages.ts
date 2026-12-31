@@ -8,6 +8,7 @@ const loaders = {
   sessions: () => import('../pages/Sessions'),
   activity: () => import('../pages/Activity'),
   sync: () => import('../pages/Sync'),
+  notifications: () => import('../pages/Notifications'),
   settings: () => import('../pages/Settings'),
   profile: () => import('../pages/Profile'),
 };
@@ -21,6 +22,7 @@ export const Pages = {
   Sessions: lazy(loaders.sessions),
   Activity: lazy(loaders.activity),
   Sync: lazy(loaders.sync),
+  Notifications: lazy(loaders.notifications),
   Settings: lazy(loaders.settings),
   Profile: lazy(loaders.profile),
 };

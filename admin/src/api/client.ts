@@ -62,6 +62,8 @@ export async function api<T>(path: string, init: RequestInit & {query?: Query} =
     const body = await res.json().catch(() => ({}));
     throw new ApiError(body?.error?.message ?? res.statusText, res.status);
   }
+  // No content (e.g. a delete).
+  if (res.status === 204) return undefined as T;
   return res.json() as Promise<T>;
 }
 

@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
-"""Publishes the newest Organic Maps map data for Syria on our map server, if there is a newer one.
+"""Publishes the newest Organic Maps map data for Syria and its neighbours on our map server, if there is a newer one.
 
 Run weekly (see update-maps.sh and systemd/). Steps:
   1. The newest data version is the "v" of data/countries.json on the Organic Maps master branch (the CDN's own
      data_version.json is not maintained).
-  2. If it is newer than what we publish, World.mwm, WorldCoasts.mwm and Syria.mwm of that version are downloaded
-     from the Organic Maps CDN and checked against the size and blake3 hash in its countries.json.
+  2. If it is newer than what we publish, World.mwm, WorldCoasts.mwm and the maps of COUNTRY_IDS of that version
+     are downloaded from the Organic Maps CDN and checked against the size and blake3 hash in its countries.json.
+     When the published version lacks a map of the list (the list grew), that version is published again with it;
+     the maps it already has are checked, not downloaded again.
   3. They are published as out/maps/<v>/ with a countries.json that lists only them. data_version.json is then
-     bumped, and the app offers "Update all" on its next start.
+     bumped, and the app offers "Update all" on its next start. The neighbours are optional downloads in the app:
+     "Update all" updates only the maps a phone has.
   4. Old version folders are deleted, except the newest KEEP_VERSIONS and those in pinned-versions.txt (the
      versions bundled in shipped APKs: a fresh install downloads its bundled version on the first start).
 
@@ -32,10 +35,16 @@ import os
 import shutil
 import sys
 import time
+import urllib.parse
 import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 WORLD_IDS = ["World", "WorldCoasts"]
+# Syria and the neighbouring maps people drive to. Türkiye: only the two regions on the Syrian border, to keep the
+# VPS disk small (about 340 MB a version for the neighbours). The app's data/packed_polygons.bin must have the
+# borders of exactly these maps, and the server must list them before an APK with those borders is released.
+COUNTRY_IDS = ["Syria", "Lebanon", "Jordan", "Iraq_North", "Iraq_South", "Turkey_Mediterranean Region",
+               "Turkey_Southeastern Anatolia Region"]
 USER_AGENT = "syria-om-maps-updater/1.0"
 # A free position in types.txt: the app maps it to its placeholder type (Classificator::GetStubType).
 STUB_TYPE = "mapswithme"
@@ -87,6 +96,15 @@ def published_version(out_dir):
             return max(int(v) for item in json.load(f) for v in item.values())
     except (OSError, ValueError):
         return 0
+
+
+def published_ids(out_dir):
+    """Map ids of the published out/countries.json, or an empty set."""
+    try:
+        with open(os.path.join(out_dir, "countries.json"), encoding="utf-8") as f:
+            return {leaf["id"] for leaf in leaves(json.load(f))}
+    except (OSError, ValueError, KeyError):
+        return set()
 
 
 def prune(node, wanted):
@@ -161,8 +179,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--out", default=os.environ.get("OUT_DIR", os.path.join(HERE, "out")),
                         help="folder served by the map server (default: out/ next to this script)")
-    parser.add_argument("--countries", default=os.environ.get("COUNTRIES", "Syria"),
-                        help="comma separated map ids besides World/WorldCoasts (default: Syria)")
+    parser.add_argument("--countries", default=os.environ.get("COUNTRIES", ",".join(COUNTRY_IDS)),
+                        help="comma separated map ids besides World/WorldCoasts (default: COUNTRY_IDS)")
     parser.add_argument("--cdn", default=os.environ.get("OM_CDN", "https://cdn.organicmaps.app"))
     parser.add_argument("--repo-raw", default=os.environ.get(
         "OM_REPO_RAW", "https://raw.githubusercontent.com/organicmaps/organicmaps/master"))
@@ -180,15 +198,19 @@ def main():
     latest = args.version or int(json.loads(fetch(f"{args.repo_raw}/data/countries.json"))["v"])
     status.update(upstreamVersion=latest)
     log(f"published version {current}, Organic Maps version {latest}")
+    wanted = set(WORLD_IDS) | {c.strip() for c in args.countries.split(",") if c.strip()}
     if latest <= current and not args.version:
-        log("up to date")
-        status.update(result="up_to_date")
-        return 0
+        missing = wanted - published_ids(out_dir)
+        if not missing:
+            log("up to date")
+            status.update(result="up_to_date")
+            return 0
+        log(f"version {current} has no {sorted(missing)}: publishing it again with them")
+        latest = current
     if args.dry_run:
-        log(f"would publish {latest}")
+        log(f"would publish {latest}: {', '.join(sorted(wanted))}")
         return 0
 
-    wanted = set(WORLD_IDS) | {c.strip() for c in args.countries.split(",") if c.strip()}
     tree = prune(json.loads(fetch(f"{args.cdn}/maps/{latest}/countries.json")), wanted)
     found = {leaf["id"] for leaf in leaves(tree)} if tree else set()
     if found != wanted:
@@ -204,12 +226,17 @@ def main():
     os.makedirs(staging, exist_ok=True)
     for leaf in leaves(tree):
         path = os.path.join(staging, leaf["id"] + ".mwm")
+        stored = os.path.join(final, leaf["id"] + ".mwm")
+        if not os.path.exists(path) and os.path.exists(stored):
+            # Publishing the served version again: its files are checked below like downloads.
+            os.link(stored, path)
         expected_hash = leaf["h"]
         num_bytes = len(base64.b64decode(expected_hash))
         if not (os.path.exists(path) and os.path.getsize(path) == leaf["s"]
                 and blake3_base64(path, num_bytes) == expected_hash):
             log(f"downloading {leaf['id']}.mwm ({leaf['s'] / 1e6:.0f} MB)")
-            download(f"{args.cdn}/maps/{latest}/{leaf['id']}.mwm", path)
+            # Türkiye's regions have spaces in their names.
+            download(f"{args.cdn}/maps/{latest}/{urllib.parse.quote(leaf['id'])}.mwm", path)
         size = os.path.getsize(path)
         actual_hash = blake3_base64(path, num_bytes)
         if size != leaf["s"] or actual_hash != expected_hash:

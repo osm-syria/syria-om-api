@@ -9,6 +9,7 @@ import {runMigrations} from './migrate';
 import {DbService} from './services/db.service';
 import {MaintenanceService} from './services/maintenance.service';
 import {MapUpdateService} from './services/map-update.service';
+import {NotificationsService} from './services/notifications.service';
 import {OtpService} from './services/otp.service';
 import {PlacesService} from './services/places.service';
 import {createSmsProvider, SMS_PROVIDER} from './services/sms.service';
@@ -45,6 +46,7 @@ export class SyriaOmApiApplication extends BootMixin(RestApplication) {
     this.service(TelegramService);
     this.service(MapUpdateService);
     this.service(PlacesService);
+    this.service(NotificationsService);
     this.bind(SMS_PROVIDER).to(createSmsProvider());
 
     this.static('/admin', path.join(__dirname, '../../public/admin'));

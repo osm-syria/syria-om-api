@@ -585,6 +585,38 @@ select:focus {
 .pill code {
   font-size: 12px;
 }
+a.pill {
+  text-decoration: none;
+}
+a.pill:hover {
+  filter: brightness(0.95);
+}
+
+/* Share of devices on the latest version (Overview). */
+.progress {
+  height: 8px;
+  margin-top: 14px;
+  border-radius: 99px;
+  background: var(--neutral-bg);
+  overflow: hidden;
+}
+.progress > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--teal);
+}
+.card-sub {
+  margin: 18px 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.version-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
 .live-dot {
   width: 7px;
   height: 7px;
@@ -2202,4 +2234,225 @@ select:focus {
 }
 :root[data-theme='dark'] .wordmark span {
   color: var(--teal-light);
+}
+
+/* ---------- Notifications ---------- */
+textarea {
+  font: inherit;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  padding: 9px 12px;
+  resize: vertical;
+}
+textarea:focus {
+  outline: none;
+  border-color: var(--teal);
+  box-shadow: var(--focus);
+}
+.nt-layout {
+  align-items: start;
+}
+.nt-form .muted.small,
+.nt-side .muted.small,
+.nt-action .muted.small {
+  font-size: 12.5px;
+  margin: 0 0 10px;
+}
+.card-sub.first {
+  margin-top: 0;
+}
+.nt-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 14px;
+}
+.nt-grid.three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.nt-grid .field select,
+.nt-grid .field input,
+.nt-action .field select {
+  width: 100%;
+  min-width: 0;
+}
+.nt-action {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 12px 14px 6px;
+  margin: 0 0 12px;
+  min-width: 0;
+}
+.nt-action legend {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 6px;
+  font: 600 13.5px var(--display);
+}
+.nt-action > small {
+  display: block;
+  margin: -4px 0 10px;
+}
+.nt-checks,
+.nt-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin-bottom: 10px;
+}
+.nt-checks .check-row,
+.nt-row .check-row {
+  margin-top: 0;
+}
+.nt-row-label {
+  font: 500 13.5px var(--display);
+}
+.nt-picker {
+  margin: 12px 0;
+}
+.nt-picker .search {
+  display: block;
+  max-width: 420px;
+}
+.nt-results {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 4px;
+  max-width: 420px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.nt-results button {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  text-align: start;
+}
+.nt-results button:hover {
+  background: var(--hover);
+}
+.nt-load {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.nt-side {
+  display: grid;
+  gap: 20px;
+  position: sticky;
+  top: 20px;
+}
+.nt-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: flex-end;
+}
+.nt-reach p {
+  margin: 0 0 8px;
+}
+/* The phone's notification shade, light like Android's. */
+.nt-phone {
+  padding: 18px 14px;
+  border-radius: 18px;
+  background: linear-gradient(160deg, #3b4655, #21242a);
+}
+.nt-notif {
+  background: #f4f6f8;
+  color: #1d1f23;
+  border-radius: 20px;
+  padding: 12px 16px 14px;
+  box-shadow: 0 6px 18px -8px rgba(0, 0, 0, 0.5);
+  font-family: var(--body);
+}
+.nt-notif-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: #5f6672;
+  margin-bottom: 6px;
+}
+.nt-notif b {
+  display: block;
+  font-size: 15px;
+}
+.nt-notif p {
+  margin: 2px 0 0;
+  font-size: 14px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+.nt-notif .muted {
+  color: #8a909a;
+}
+.nt-notif-buttons {
+  display: flex;
+  gap: 18px;
+  margin-top: 10px;
+  font: 600 13.5px var(--display);
+  color: var(--teal);
+}
+.nt-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(21, 23, 27, 0.55);
+}
+.nt-dialog {
+  width: min(460px, 100%);
+}
+.nt-dialog h2 {
+  margin: 0 0 8px;
+  font-size: 18px;
+}
+.nt-sent {
+  display: grid;
+  gap: 2px;
+  max-width: 340px;
+}
+.nt-sent small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nt-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.nt-counts b {
+  color: var(--text);
+}
+@media (max-width: 1200px) {
+  .nt-side {
+    position: static;
+  }
+}
+@media (max-width: 700px) {
+  .nt-grid,
+  .nt-grid.three {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.nt-form > .segmented {
+  margin-bottom: 14px;
 }

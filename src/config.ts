@@ -29,4 +29,6 @@ export const config = {
   // Written by maps-pipeline (relative to the working directory, the repo in production).
   mapsStatusFile: env('MAPS_STATUS_FILE', 'maps-pipeline/update-status.json'),
   mapsDataVersionFile: env('MAPS_DATA_VERSION_FILE', 'maps-pipeline/out/data_version.json'),
+  // The website's apps/version.json (the latest app release per build), on the same server.
+  appVersionFile: env('APP_VERSION_FILE', '/var/www/organicmaps-site/apps/version.json'),
 };

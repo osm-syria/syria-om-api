@@ -2,3 +2,4 @@
 # (data/countries.json "v" in the app repo) on the first start, so these folders are never deleted.
 # Add the version of each released APK; remove one once nobody installs that APK any more.
 261110
+261222

@@ -43,6 +43,7 @@ Updating the website: copy `Syria/website/*.html` of the app repo to `/var/www/o
 `/var/www/organicmaps-site/apps/` holds the two release APKs, served at
 `https://organicmaps.openstreetmap.sy/apps/SyriaOrganicMaps-google.apk` and `…-huawei.apk` (the website's
 "تنزيل التطبيق" buttons), and `version.json`, which the app reads to show "New version available" on APK installs.
+The API reads the same `version.json` (`APP_VERSION_FILE`) for the dashboard's "Devices with the app" card.
 Publish every release from the app repo, after building the public Google and Huawei release APKs:
 
 ```bash

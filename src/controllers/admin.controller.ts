@@ -3,6 +3,7 @@ import {inject, service} from '@loopback/core';
 import {get, HttpErrors, param, patch, post, put, requestBody} from '@loopback/rest';
 import {SecurityBindings, securityId, UserProfile} from '@loopback/security';
 import {requireAdmin} from '../auth/jwt.strategy';
+import {DeviceVersionRow, readLatestReleases, releaseOf, summarizeVersions} from '../services/app-versions';
 import {DbService} from '../services/db.service';
 import {MapUpdateService} from '../services/map-update.service';
 import {mapSession, SESSION_COLS, sessionGeoJson, sessionPoints, SessionRow} from '../services/session-queries';
@@ -233,7 +234,12 @@ export class AdminController {
     @param.query.integer('offset') offset?: number,
     @param.query.string('sort') sort?: string,
     @param.query.string('order') order?: string,
+    @param.query.string('version') version?: string,
+    @param.query.string('versionBefore') versionBefore?: string,
   ) {
+    // Users with a device on a release, or on one older than a release ("still on an old version").
+    const onVersion = releaseOf(version);
+    const before = releaseOf(versionBefore);
     const rows = await this.db.query<UserStatsRow>(
       `SELECT count(*) OVER ()::int AS total_count, u.id, u.phone_e164, u.display_name, u.role, u.status, u.created_at, u.last_seen_at, u.phone_verified, (u.pin_hash IS NOT NULL) AS has_pin,
               COALESCE(st.sessions, 0) AS sessions, COALESCE(st.distance_m, 0) AS distance_m,
@@ -244,11 +250,32 @@ export class AdminController {
                 COALESCE(sum(moving_time_s), 0)::int AS moving_time_s, max(started_at) AS last_session_at
          FROM tracking_sessions WHERE user_id = u.id) st ON true
        LEFT JOIN LATERAL (SELECT count(*)::int AS devices FROM devices WHERE user_id = u.id) d ON true
-       WHERE $1::text IS NULL OR u.phone_e164 ILIKE '%' || $1 || '%' OR u.display_name ILIKE '%' || $1 || '%'
+       WHERE ($1::text IS NULL OR u.phone_e164 ILIKE '%' || $1 || '%' OR u.display_name ILIKE '%' || $1 || '%')
+         AND ($4::text IS NULL OR EXISTS (SELECT 1 FROM device_app_versions v WHERE v.user_id = u.id AND v.version = $4))
+         AND ($5::text IS NULL OR EXISTS (
+               SELECT 1 FROM device_app_versions v WHERE v.user_id = u.id
+                 AND (split_part(v.version, '-', 1), split_part(v.version, '-', 2)::int)
+                   < (split_part($5, '-', 1), split_part($5, '-', 2)::int)))
        ORDER BY ${orderBy(USER_SORT, sort, order, 'created')}, u.id LIMIT $2 OFFSET $3`,
-      [q?.trim() || null, clamp(limit, 50, 500), Math.max(offset ?? 0, 0)],
+      [q?.trim() || null, clamp(limit, 50, 500), Math.max(offset ?? 0, 0), onVersion, before],
     );
     return page(rows, mapUserStats);
+  }
+
+  /**
+   * Devices with the app and their versions. Only installs that signed in or record anonymously are known to the
+   * server; the devices of deleted accounts (user_id set to null) are not counted.
+   */
+  @get('/admin/devices/versions')
+  async deviceVersions() {
+    const rows = await this.db.query<DeviceVersionRow>(
+      `SELECT version, flavor,
+              count(*) FILTER (WHERE last_active_at > now() - interval '30 days')::int AS active,
+              count(*)::int AS total
+       FROM device_app_versions WHERE user_id IS NOT NULL
+       GROUP BY version, flavor`,
+    );
+    return summarizeVersions(rows, await readLatestReleases());
   }
 
   @get('/admin/users/{id}')

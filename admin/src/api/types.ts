@@ -43,6 +43,126 @@ export interface BatteryStat {
   restarts: number;
 }
 
+/** Devices with the app and their releases (GET /admin/devices/versions), over the last 30 days. */
+export interface DeviceVersions {
+  /** The latest release per build, from the website's version.json. */
+  latest: {google?: string; huawei?: string};
+  active: number;
+  total: number;
+  /** Null when version.json could not be read. */
+  onLatest: number | null;
+  noVersion: number;
+  /** Newest first; a null version is a device that never sent one. */
+  versions: {version: string | null; devices: number}[];
+}
+
+/** What a notification or one of its buttons opens in the app, and what the admin gives with it. */
+export type TargetKind = 'none' | 'place' | 'text' | 'category' | 'path' | 'url';
+export interface NotificationTarget {
+  key: string;
+  value: TargetKind;
+  /** The first app version that has it; null: the first version with app messages. */
+  since: string | null;
+}
+export interface NotificationOptions {
+  targets: NotificationTarget[];
+  categories: string[];
+  defaultLifetimeDays: number;
+  quietHours: {from: number; until: number; timeZone: string};
+}
+export interface NotificationAction {
+  target: string;
+  value?: string;
+  lat?: number;
+  lon?: number;
+}
+export interface NotificationButton extends NotificationAction {
+  labelAr: string;
+  labelEn?: string;
+}
+export type SignIn = 'phone' | 'telegram' | 'pin' | 'anonymous' | 'none';
+/** Filters the server checks. */
+export interface NotificationAudience {
+  audience?: 'everyone' | 'users';
+  userIds?: string[];
+  signIn?: SignIn[];
+}
+/** Filters checked on the phone; only the ones set are sent. */
+export interface NotificationRules {
+  installedAfter?: string;
+  installedBefore?: string;
+  installedWithinDays?: number;
+  notOpenedForDays?: number;
+  battery?: 'unrestricted' | 'limited';
+  appOlderThan?: string;
+  builds?: ('play' | 'apk' | 'huawei')[];
+  mapOutdated?: true;
+  tripsNever?: true;
+  tripsAtLeast?: number;
+  recordingNow?: true;
+  androidMin?: number;
+  androidMax?: number;
+  modelContains?: string;
+  carScreen?: true;
+  language?: 'ar' | 'en';
+}
+export interface NotificationBody {
+  requestId: string;
+  titleAr: string;
+  titleEn: string;
+  bodyAr: string;
+  bodyEn: string;
+  tap: NotificationAction;
+  buttons: NotificationButton[];
+  audience: NotificationAudience;
+  rules: NotificationRules;
+  sendAt?: string;
+  expiresAt?: string;
+  test?: boolean;
+}
+export interface NotificationReach {
+  users: number;
+  devices: number;
+  got_one_today: number;
+  /** Installs that never signed in get it too (they cannot be counted). */
+  signedOut: boolean;
+}
+export type NotificationStatus = 'scheduled' | 'active' | 'expired' | 'cancelled';
+export type NotificationCountKind =
+  | 'received'
+  | 'shown'
+  | 'tap'
+  | 'button1'
+  | 'button2'
+  | 'not_matching'
+  | 'notifications_off';
+export interface SentNotification {
+  id: string;
+  titleAr: string;
+  titleEn: string;
+  bodyAr: string;
+  bodyEn: string;
+  tap: NotificationAction;
+  buttons: NotificationButton[];
+  audience: NotificationAudience;
+  rules: NotificationRules;
+  sendAt: string;
+  expiresAt: string;
+  test: boolean;
+  createdAt: string;
+  cancelledAt: string | null;
+  status: NotificationStatus;
+  createdBy: {phone: string | null; name: string | null};
+  counts: Partial<Record<NotificationCountKind, number>>;
+}
+export interface NotificationFilterSet {
+  id: string;
+  name: string;
+  audience: NotificationAudience;
+  rules: NotificationRules;
+  createdAt: string;
+}
+
 export interface ShareLinkStats {
   views: number;
   downloads: number;

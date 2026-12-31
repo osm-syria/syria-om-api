@@ -11,7 +11,7 @@ import {usePrefs} from '../i18n/prefs';
 // The details panel is only downloaded when an admin opens a user.
 const UserDrawer = lazy(() => import('./UserDrawer'));
 
-const DEFAULTS = {q: '', page: 1, pageSize: 25, sort: 'created', order: 'desc', user: ''};
+const DEFAULTS = {q: '', version: '', versionBefore: '', page: 1, pageSize: 25, sort: 'created', order: 'desc', user: ''};
 
 export default function Users() {
   const {t, fmt} = usePrefs();
@@ -25,6 +25,8 @@ export default function Users() {
 
   const filters = {
     q: state.q,
+    version: state.version,
+    versionBefore: state.versionBefore,
     page: state.page,
     pageSize: state.pageSize,
     sort: state.sort,
@@ -83,6 +85,22 @@ export default function Users() {
             aria-label={t('search')}
           />
         </label>
+        {state.version && (
+          <span className="filter-chip">
+            {t('versionFilter')}: <bdi>{state.version}</bdi>
+            <button type="button" onClick={() => update({version: ''})} aria-label={t('clearFilters')}>
+              <Icon name="close" size={14} />
+            </button>
+          </span>
+        )}
+        {state.versionBefore && (
+          <span className="filter-chip">
+            {t('versionBeforeFilter')} <bdi>{state.versionBefore}</bdi>
+            <button type="button" onClick={() => update({versionBefore: ''})} aria-label={t('clearFilters')}>
+              <Icon name="close" size={14} />
+            </button>
+          </span>
+        )}
         {(users.isFetching || pending) && <span className="spinner" aria-hidden="true" />}
       </div>
       <DataTable

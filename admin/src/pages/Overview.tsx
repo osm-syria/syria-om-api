@@ -2,7 +2,7 @@ import {useQuery} from '@tanstack/react-query';
 import {useState} from 'react';
 import {Link, useNavigate} from 'react-router';
 import {q} from '../api/queries';
-import type {BatteryStat, MapState} from '../api/types';
+import type {BatteryStat, DeviceVersions, MapState} from '../api/types';
 import {Kpi, PageHeader, Segmented, SessionStatusPill, UserLabel} from '../components/Bits';
 import {Road, Roundabout} from '../components/Brand';
 import {DailyChart} from '../components/DailyChart';
@@ -21,6 +21,7 @@ export default function Overview() {
   const recent = useQuery(q.sessions(RECENT));
   const live = useQuery(q.live(15));
   const maps = useQuery(q.maps());
+  const deviceVersions = useQuery(q.deviceVersions());
   const totals = stats.data?.totals;
   const links = stats.data?.shareLinks;
   const places = stats.data?.devicePlaces;
@@ -64,11 +65,12 @@ export default function Overview() {
       <section className="kpis">
         <Kpi icon="users" label={t('kUsers')} value={val(fmt.num(totals?.users))} />
         <Kpi icon="activity" label={t('kActive7d')} value={val(fmt.num(totals?.active_users_7d))} />
-        <Kpi icon="phone" label={t('kDevices')} value={val(fmt.num(totals?.devices))} />
         <Kpi icon="route" label={t('kOpen')} value={val(fmt.num(totals?.open_sessions))} accent />
         <Kpi icon="live" label={t('kPoints')} value={val(fmt.num(totals?.points))} />
         <Kpi icon="leaf" label={t('kMapUpdates')} value={val(fmt.num(totals?.map_updates))} />
       </section>
+
+      <DevicesCard data={deviceVersions.data} />
 
       <section className="card">
         <header className="card-head">
@@ -165,6 +167,104 @@ export default function Overview() {
         </section>
       </div>
     </div>
+  );
+}
+
+/** How many releases are listed by name; the rest are counted as "older". */
+const SHOWN_VERSIONS = 4;
+
+/** Devices seen in the last 30 days, how many have the latest release of their build, and the releases in use. */
+function DevicesCard({data}: {data: DeviceVersions | undefined}) {
+  const {t, fmt} = usePrefs();
+  const dash = <span className="skeleton" style={{width: 64, height: 26}} />;
+  const named = data?.versions.filter(v => v.version) ?? [];
+  const shown = named.slice(0, SHOWN_VERSIONS);
+  const older = named.slice(SHOWN_VERSIONS).reduce((s, v) => s + v.devices, 0);
+  const lastShown = shown[shown.length - 1]?.version;
+  const latest = data?.latest.google ?? data?.latest.huawei;
+  const percent = data?.onLatest != null && data.active ? Math.round((data.onLatest * 100) / data.active) : null;
+  return (
+    <section className="card">
+      <header className="card-head">
+        <h2>{t('dvCard')}</h2>
+        <small>
+          {fmt.num(30)} {t('days')}
+        </small>
+      </header>
+      <p className="muted">{t('dvCardHint')}</p>
+      <div className="kpis">
+        <Kpi
+          icon="phone"
+          label={t('dvActive')}
+          value={data ? fmt.num(data.active) : dash}
+          hint={data && `${fmt.num(data.total)} ${t('dvTotal')}`}
+        />
+        <Kpi
+          icon="download"
+          label={t('dvLatest')}
+          accent
+          value={
+            !data ? (
+              dash
+            ) : data.onLatest == null ? (
+              '–'
+            ) : (
+              <bdi>
+                {fmt.num(data.onLatest)} <small>{`${t('dvOf')} ${fmt.num(data.active)} (${fmt.num(percent)}%)`}</small>
+              </bdi>
+            )
+          }
+          hint={
+            data &&
+            (latest ? (
+              <>
+                {t('dvLatestIs')} <bdi>{latest}</bdi>
+              </>
+            ) : (
+              t('dvNoLatest')
+            ))
+          }
+        />
+      </div>
+      {percent != null && (
+        <div className="progress" role="progressbar" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}>
+          <span style={{width: `${percent}%`}} />
+        </div>
+      )}
+      {data && data.versions.length > 0 && (
+        <>
+          <h3 className="card-sub">{t('dvVersions')}</h3>
+          <div className="version-chips">
+            {shown.map(v => (
+              <Link
+                key={v.version}
+                to={`/users?version=${v.version}`}
+                className={`pill${v.version === latest ? ' green' : ''}`}
+              >
+                <span>
+                  <bdi>{v.version}</bdi>: {fmt.num(v.devices)}
+                </span>
+              </Link>
+            ))}
+            {older > 0 && lastShown && (
+              <Link to={`/users?versionBefore=${lastShown}`} className="pill amber">
+                {t('dvOlder')}: {fmt.num(older)}
+              </Link>
+            )}
+            {data.noVersion > 0 && (
+              <span className="pill">
+                {t('dvNoVersion')}: {fmt.num(data.noVersion)}
+              </span>
+            )}
+          </div>
+          {latest && (
+            <Link to={`/users?versionBefore=${latest}`} className="link">
+              {t('dvSeeOld')}
+            </Link>
+          )}
+        </>
+      )}
+    </section>
   );
 }
 

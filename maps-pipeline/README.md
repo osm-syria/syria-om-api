@@ -10,7 +10,15 @@ out/
   countries.json               (copy of the current version's list)
   maps/261116/
     World.mwm  WorldCoasts.mwm  Syria.mwm  countries.json
+    Lebanon.mwm  Jordan.mwm  Iraq_North.mwm  Iraq_South.mwm
+    Turkey_Mediterranean Region.mwm  Turkey_Southeastern Anatolia Region.mwm
 ```
+
+Syria (with World and WorldCoasts) is what the app downloads on its first start. The neighbouring maps
+(`COUNTRY_IDS` in `update_from_om.py`: Lebanon, Jordan, Iraq North and South, and the two Türkiye regions on the
+Syrian border) are optional downloads in the app's map downloader, and "Update all" updates only the maps a phone
+has. Türkiye's other seven regions are left out to keep the disk small: the neighbours take about 340 MB a
+version, so 4 versions need about 2 GB with Syria and the World files.
 
 The `maps` service in `docker-compose.yml` serves `out/` on port 8080; the app's `private.h`
 (`DEFAULT_URLS_JSON`) points at `http://<server>:8080/` for both maps and terrain.
@@ -36,9 +44,11 @@ week whether Organic Maps released newer map data (they release on no fixed day,
 
 1. reads the newest version from `data/countries.json` on the Organic Maps master branch (the CDN's own
    `data_version.json` is stale);
-2. downloads `World.mwm`, `WorldCoasts.mwm` and `Syria.mwm` of that version from `cdn.organicmaps.app` (one
-   ~160 MB download per release for the server; phones download from our server only) and checks the size and
-   blake3 hash of each against the CDN's `countries.json`;
+2. downloads `World.mwm`, `WorldCoasts.mwm`, `Syria.mwm` and the neighbouring maps of that version from
+   `cdn.organicmaps.app` (one ~500 MB download per release for the server; phones download from our server only)
+   and checks the size and blake3 hash of each against the CDN's `countries.json`. When the published version
+   lacks a map of the list (the list grew), that version is published again with it, without downloading the
+   maps it already has;
 3. publishes `out/maps/<v>/` with a `countries.json` listing only those files, then bumps `out/countries.json`
    and `out/data_version.json`. Phones see the update the next time the map opens ("Update all", ~160 MB);
 4. deletes old version folders, keeping the newest 4 (`KEEP_VERSIONS`) and the versions in
@@ -96,14 +106,20 @@ the server:
 - `data/twm_grid.json`: the terrain tile grid. It must only name published countries (a terrain
   tile that also covers a neighbour makes the app abort when it reports that neighbour). Produce it
   with `python make_twm_grid.py out/countries.json > <organicmaps>/data/twm_grid.json`; the tiles
-  it lists are the ones to mirror into `out/terrain/<v>/`.
+  it lists are the ones to mirror into `out/terrain/<v>/`. It is still Syria-only (the 7 tiles of
+  `Syria` in `twm_grid.upstream.json`): the neighbours have no contour lines. Adding them takes 16 more
+  tiles (178 MB, once): mirror them, then generate the grid from the published list.
 - `data/packed_polygons.bin`: the country borders used to tell which map the user is in. It must
   only contain the published countries (a world-wide file makes the app abort as soon as the map
-  is centred outside them). `run.sh` writes `out/packed_polygons.bin`; for a hand-made set:
+  is centred outside them). It has the borders of `COUNTRY_IDS`: **publish a longer list on the server
+  before releasing an APK with more borders**, never the other way round. An older APK with fewer
+  borders is fine with a longer list on the server. `run.sh` writes `out/packed_polygons.bin`; for a hand-made set:
 
   ```bash
   MSYS_NO_PATHCONV=1 docker run --rm --name pb --entrypoint sh syria-om-generator -c \
-    'mkdir -p /tmp/d/borders && cp /om/organicmaps/data/borders/Syria.poly /tmp/d/borders/ && \
+    'mkdir -p /tmp/d/borders && cd /om/organicmaps/data/borders && cp Syria.poly Lebanon.poly Jordan.poly \
+     Iraq_North.poly Iraq_South.poly "Turkey_Mediterranean Region.poly" "Turkey_Southeastern Anatolia Region.poly" \
+     /tmp/d/borders/ && \
      /om/build/generator_tool --data_path=/tmp/d --user_resource_path=/om/organicmaps/data --generate_packed_borders=true' \
     && docker cp pb:/tmp/d/packed_polygons.bin <organicmaps>/data/packed_polygons.bin
   ```
