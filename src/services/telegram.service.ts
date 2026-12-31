@@ -123,6 +123,15 @@ export class TelegramService {
     for (const request of this.requests) request.abort();
   }
 
+  /** Admins who signed in with Telegram, and the ids set in ADMIN_TELEGRAM_CHAT_IDS. */
+  async adminChatIds(): Promise<string[]> {
+    const rows = await this.db.query<{subject: string}>(
+      `SELECT DISTINCT a.subject FROM auth_identities a JOIN users u ON u.id = a.user_id
+       WHERE a.provider = 'telegram' AND u.role = 'admin'`,
+    );
+    return [...new Set([...rows.map(r => r.subject), ...config.adminTelegramChatIds])];
+  }
+
   /** A message from the API to Telegram users who talked to the bot (admin alerts); failures are logged. */
   async notify(chatIds: string[], text: string): Promise<void> {
     for (const chatId of chatIds) {

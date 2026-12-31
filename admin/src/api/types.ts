@@ -340,3 +340,114 @@ export interface LivePosition {
 }
 
 export type Order = 'asc' | 'desc';
+
+export type FeedbackKind = 'text' | 'voice' | 'image';
+
+/** A message of the feedback chat: from the user, or a reply of the team. */
+export interface FeedbackMessage {
+  id: string;
+  seq: number;
+  sender: 'user' | 'admin';
+  kind: FeedbackKind;
+  text: string | null;
+  mediaType: string | null;
+  mediaSize: number | null;
+  durationMs: number | null;
+  lat: number | null;
+  lon: number | null;
+  accuracy: number | null;
+  locatedAt: string | null;
+  clientAt: string | null;
+  createdAt: string;
+  seenAt: string | null;
+  adminName: string | null;
+}
+
+export interface FeedbackConversation {
+  userId: string;
+  phone: string | null;
+  name: string | null;
+  unseen: number;
+  total: number;
+  lastAt: string;
+  lastSender: 'user' | 'admin';
+  lastKind: FeedbackKind;
+  lastText: string | null;
+}
+
+export interface FeedbackReply {
+  id: string;
+  kind: FeedbackKind;
+  text?: string;
+  media?: string;
+  durationMs?: number;
+}
+
+export type RoadReportType =
+  | 'jam'
+  | 'accident'
+  | 'closed'
+  | 'works'
+  | 'pothole'
+  | 'flood'
+  | 'object'
+  | 'breakdown'
+  | 'fuel_queue';
+/** late: reached the server too late to be shown; merged: the same as the active report mergedInto. */
+export type RoadReportStatus = 'active' | 'expired' | 'removed' | 'late' | 'merged';
+
+/** A road report from a driver (GET /admin/road-reports), with who sent it (admins only). */
+export interface RoadReport {
+  id: string;
+  type: RoadReportType;
+  lat: number;
+  lon: number;
+  accuracy: number | null;
+  bearing: number | null;
+  speed: number | null;
+  otherSide: boolean;
+  navigating: boolean;
+  note: string | null;
+  reportedAt: string;
+  createdAt: string;
+  status: RoadReportStatus;
+  mergedInto: string | null;
+  removedBy: 'answers' | 'admin' | null;
+  confirmations: number;
+  denials: number;
+  lastConfirmedAt: string;
+  expiresAt: string;
+  endedAt: string | null;
+  userId: string;
+  phone: string | null;
+  userName: string | null;
+  anonymous: boolean;
+  userStatus: UserStatus;
+}
+
+/** A driver who passed a report and answered whether it is still there. */
+export interface RoadReportAnswer {
+  stillThere: boolean;
+  lat: number | null;
+  lon: number | null;
+  createdAt: string;
+  userId: string;
+  phone: string | null;
+  userName: string | null;
+  anonymous: boolean;
+}
+
+export interface RoadReportStats {
+  perDay: {day: string; type: RoadReportType; n: number}[];
+  perType: {type: RoadReportType; reports: number; confirmations: number; denials: number; removedByAnswers: number}[];
+  /** Users with at least 3 reports, most of them denied more than confirmed. */
+  denied: {
+    userId: string;
+    phone: string | null;
+    userName: string | null;
+    anonymous: boolean;
+    userStatus: UserStatus;
+    reports: number;
+    denied: number;
+  }[];
+}

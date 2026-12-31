@@ -85,22 +85,13 @@ export class MapUpdateService {
     const key = `map_update:${state.problem}:${state.lastRun.ranAt}`;
     if (await this.db.one(`SELECT 1 FROM admin_alerts WHERE key = $1`, [key])) return;
 
-    const chatIds = await this.adminChatIds();
+    const chatIds = await this.telegram.adminChatIds();
     if (!chatIds.length || !this.telegram.enabled) {
       console.warn(`Map update: ${state.problem}, and no admin to tell on Telegram (ADMIN_TELEGRAM_CHAT_IDS)`);
     } else {
       await this.telegram.notify(chatIds, alertText(state));
     }
     await this.db.query(`INSERT INTO admin_alerts (key) VALUES ($1) ON CONFLICT DO NOTHING`, [key]);
-  }
-
-  /** Admins who signed in with Telegram, and the ids set in ADMIN_TELEGRAM_CHAT_IDS. */
-  private async adminChatIds(): Promise<string[]> {
-    const rows = await this.db.query<{subject: string}>(
-      `SELECT DISTINCT a.subject FROM auth_identities a JOIN users u ON u.id = a.user_id
-       WHERE a.provider = 'telegram' AND u.role = 'admin'`,
-    );
-    return [...new Set([...rows.map(r => r.subject), ...config.adminTelegramChatIds])];
   }
 }
 

@@ -18,6 +18,8 @@ const NAV: {to: string; page: PageName; icon: IconName; label: StringKey}[] = [
   {to: '/sessions', page: 'sessions', icon: 'route', label: 'navSessions'},
   {to: '/activity', page: 'activity', icon: 'activity', label: 'navActivity'},
   {to: '/sync', page: 'sync', icon: 'sync', label: 'navSync'},
+  {to: '/messages', page: 'messages', icon: 'chat', label: 'navMessages'},
+  {to: '/road-reports', page: 'roadReports', icon: 'alert', label: 'navRoadReports'},
   {to: '/notifications', page: 'notifications', icon: 'bell', label: 'navNotifications'},
   {to: '/settings', page: 'settings', icon: 'settings', label: 'navSettings'},
 ];
@@ -30,6 +32,8 @@ export function Layout() {
   // How many people share their location now, for the badge on "On the road now" (shared cache with the Live page).
   const live = useQuery({...q.live(15), enabled: signedIn});
   const me = useQuery({...q.me(), enabled: signedIn});
+  // Users' messages no admin has opened yet, for the badge on "Messages".
+  const unseen = useQuery({...q.feedbackUnseen(), enabled: signedIn});
 
   useEffect(() => setMenuOpen(false), [location.pathname]);
 
@@ -60,6 +64,9 @@ export function Layout() {
               <Icon name={item.icon} />
               <span>{t(item.label)}</span>
               {item.page === 'live' && !!live.data?.length && <span className="nav-badge">{live.data.length}</span>}
+              {item.page === 'messages' && !!unseen.data?.messages && (
+                <span className="nav-badge">{unseen.data.messages}</span>
+              )}
             </NavLink>
           ))}
         </nav>

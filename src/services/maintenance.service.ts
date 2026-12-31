@@ -2,6 +2,7 @@ import {BindingScope, injectable, service} from '@loopback/core';
 import {config} from '../config';
 import {DbService} from './db.service';
 import {PLACE_TTL_DAYS} from './places.service';
+import {RoadReportsService} from './road-reports.service';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -10,7 +11,10 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export class MaintenanceService {
   private timer?: NodeJS.Timeout;
 
-  constructor(@service(DbService) private db: DbService) {}
+  constructor(
+    @service(DbService) private db: DbService,
+    @service(RoadReportsService) private roadReports: RoadReportsService,
+  ) {}
 
   async start(): Promise<void> {
     await this.runOnce();
@@ -35,5 +39,7 @@ export class MaintenanceService {
       [String(PLACE_TTL_DAYS)],
     );
     if (dropped.length) console.log('Sent places dropped:', dropped.length);
+    const expired = await this.roadReports.expire();
+    if (expired) console.log('Road reports expired:', expired);
   }
 }

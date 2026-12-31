@@ -4,7 +4,7 @@ import os
 import tempfile
 import unittest
 
-from update_from_om import COUNTRY_IDS, compare_types, prune, published_ids
+from update_from_om import COUNTRY_IDS, compare_types, full_list, leaves, prune, published_ids
 
 
 class CompareTypesTest(unittest.TestCase):
@@ -55,6 +55,12 @@ class CountriesTest(unittest.TestCase):
         self.assertEqual([c["id"] for c in tree["g"]], ["Syria", "Iraq", "Turkey"])
         self.assertEqual(tree["g"][1], {"id": "Iraq", "affiliations": ["Iraq"], "g": [{"id": "Iraq_North", "s": 1}]})
         self.assertEqual(tree["g"][2]["g"], [{"id": "Turkey_Mediterranean Region", "s": 1}])
+
+    def test_full_list_keeps_every_map(self):
+        tree = json.loads(full_list(dict(self.TREE, v=261110), 261222))
+        self.assertEqual(tree["v"], 261222)
+        self.assertEqual({leaf["id"] for leaf in leaves(tree)}, {leaf["id"] for leaf in leaves(self.TREE)})
+        self.assertIn("Turkey_Aegean Region", {leaf["id"] for leaf in leaves(tree)})
 
     def test_published_ids(self):
         with tempfile.TemporaryDirectory() as out:

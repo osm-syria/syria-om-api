@@ -2456,3 +2456,350 @@ textarea:focus {
 .nt-form > .segmented {
   margin-bottom: 14px;
 }
+
+/* ---------- Messages (feedback chat) ---------- */
+.msg-layout {
+  display: grid;
+  grid-template-columns: 340px minmax(0, 1fr);
+  gap: 20px;
+  height: calc(100vh - 210px);
+  min-height: 520px;
+}
+.msg-list {
+  padding: 8px;
+  overflow: auto;
+}
+.msg-list ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.msg-list button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.msg-list button:hover {
+  background: var(--hover);
+}
+.msg-list button.on {
+  background: var(--tint);
+  border-color: var(--teal);
+}
+.msg-list button.unseen .user-label {
+  font-weight: 600;
+}
+.msg-last {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.msg-list .nav-badge {
+  margin: 4px 0 0;
+}
+.msg-empty {
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+}
+.msg-chat {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+}
+.msg-head {
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--line);
+}
+.msg-map {
+  position: relative;
+  height: 190px;
+  flex: none;
+  border-bottom: 1px solid var(--line);
+}
+.msg-scroll {
+  flex: 1;
+  overflow: auto;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: var(--surface-2);
+}
+.msg-empty-chat {
+  color: var(--muted);
+  text-align: center;
+}
+.bubble {
+  max-width: min(520px, 78%);
+  padding: 8px 12px 6px;
+  border-radius: 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  align-self: flex-start;
+  display: grid;
+  gap: 6px;
+}
+.bubble.in {
+  border-start-start-radius: 4px;
+}
+.bubble.out {
+  align-self: flex-end;
+  background: var(--tint);
+  border-color: transparent;
+  border-start-end-radius: 4px;
+}
+.bubble.focused {
+  box-shadow: var(--focus);
+}
+.bubble p {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.bubble a {
+  color: var(--teal);
+}
+.bubble-who {
+  color: var(--teal);
+  font: 600 12px var(--display);
+}
+.bubble-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.place-chip {
+  margin-inline-end: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  background: var(--surface);
+  color: var(--teal);
+  font: inherit;
+  cursor: pointer;
+}
+.ticks {
+  letter-spacing: -3px;
+  color: var(--muted);
+}
+.ticks.seen {
+  color: #1d8cf8;
+}
+.voice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.voice audio {
+  height: 36px;
+  max-width: 280px;
+}
+.voice-skeleton {
+  width: 240px;
+  height: 36px;
+}
+.photo {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+}
+.photo img {
+  display: block;
+  max-width: 280px;
+  max-height: 280px;
+  border-radius: 10px;
+}
+.photo-skeleton {
+  width: 220px;
+  height: 160px;
+}
+.lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.8);
+  cursor: zoom-out;
+}
+.lightbox img {
+  max-width: 94vw;
+  max-height: 94vh;
+}
+.msg-compose {
+  padding: 12px 14px;
+  border-top: 1px solid var(--line);
+  display: grid;
+  gap: 8px;
+}
+.compose-row,
+.recording {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+.recording {
+  align-items: center;
+}
+.compose-row textarea {
+  flex: 1;
+  min-height: 40px;
+  max-height: 140px;
+  resize: vertical;
+  padding: 9px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+}
+.rec-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--red);
+  animation: rec 1s infinite alternate;
+}
+@keyframes rec {
+  to {
+    opacity: 0.3;
+  }
+}
+.grow {
+  flex: 1;
+}
+@media (max-width: 960px) {
+  .msg-layout {
+    grid-template-columns: 1fr;
+    height: auto;
+  }
+  .msg-list {
+    max-height: 260px;
+  }
+  .msg-chat {
+    height: 75vh;
+  }
+}
+
+/* ---------- Road reports ---------- */
+.table td.rr-wrap,
+.rr-type-table th {
+  white-space: normal;
+}
+.rr-status {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+}
+.rr-votes {
+  display: inline-flex;
+  gap: 10px;
+  font: 600 13.5px var(--display);
+  white-space: nowrap;
+}
+.rr-votes span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.rr-votes .yes {
+  color: var(--green-fg);
+}
+.rr-votes .no {
+  color: var(--red-fg);
+}
+.rr-reporter,
+.rr-reporter-row,
+.rr-row-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.rr-reporter-row {
+  display: flex;
+}
+.rr-panel-type {
+  font: 600 16px var(--display);
+}
+.facts .rr-wide {
+  grid-column: 1 / -1;
+}
+.rr-answers {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.rr-answers li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-bottom: 8px;
+  border-bottom: 1px dashed var(--line-strong);
+}
+.rr-answers time {
+  margin-inline-start: auto;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.rr-stats {
+  margin-top: 20px;
+}
+.rr-marker {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #fff;
+  font-size: 17px;
+  line-height: 1;
+  box-shadow:
+    0 0 0 2px var(--road),
+    0 3px 8px -2px rgba(0, 0, 0, 0.5);
+  cursor: pointer;
+}
+.rr-marker.active {
+  box-shadow:
+    0 0 0 3px var(--red),
+    0 3px 8px -2px rgba(0, 0, 0, 0.5);
+}
+.rr-marker.expired,
+.rr-marker.removed,
+.rr-marker.late,
+.rr-marker.merged {
+  opacity: 0.6;
+}
+.rr-marker.focused {
+  opacity: 1;
+  transform: scale(1.3);
+  box-shadow:
+    0 0 0 3px var(--teal),
+    0 4px 12px -2px rgba(0, 0, 0, 0.6);
+}

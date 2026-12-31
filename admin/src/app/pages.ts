@@ -9,6 +9,8 @@ const loaders = {
   activity: () => import('../pages/Activity'),
   sync: () => import('../pages/Sync'),
   notifications: () => import('../pages/Notifications'),
+  messages: () => import('../pages/Messages'),
+  roadReports: () => import('../pages/RoadReports'),
   settings: () => import('../pages/Settings'),
   profile: () => import('../pages/Profile'),
 };
@@ -23,6 +25,8 @@ export const Pages = {
   Activity: lazy(loaders.activity),
   Sync: lazy(loaders.sync),
   Notifications: lazy(loaders.notifications),
+  Messages: lazy(loaders.messages),
+  RoadReports: lazy(loaders.roadReports),
   Settings: lazy(loaders.settings),
   Profile: lazy(loaders.profile),
 };

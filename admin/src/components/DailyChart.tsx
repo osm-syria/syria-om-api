@@ -28,8 +28,21 @@ function fillDays(daily: DailyStat[], days: number, metric: 'sessions' | 'km', t
   return out;
 }
 
-/** Bars per day with a hover read-out. Time runs left to right in both languages, like the app's charts. */
-export function DailyChart({daily, days, metric}: {daily: DailyStat[]; days: number; metric: 'sessions' | 'km'}) {
+/**
+ * Bars per day with a hover read-out. Time runs left to right in both languages, like the app's charts.
+ * [label] names other counts than trips (in the sessions field).
+ */
+export function DailyChart({
+  daily,
+  days,
+  metric,
+  label,
+}: {
+  daily: DailyStat[];
+  days: number;
+  metric: 'sessions' | 'km';
+  label?: string;
+}) {
   const {fmt, t, timeZone} = usePrefs();
   const [ref, width] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
@@ -55,7 +68,7 @@ export function DailyChart({daily, days, metric}: {daily: DailyStat[]; days: num
   return (
     <div className="chart" ref={ref} dir="ltr">
       {width > 0 && (
-        <svg width={width} height={height} role="img" aria-label={metric === 'km' ? t('distancePerDay') : t('perDay')}>
+        <svg width={width} height={height} role="img" aria-label={label ?? (metric === 'km' ? t('distancePerDay') : t('perDay'))}>
           {[0, 0.5, 1].map(f => (
             <g key={f}>
               <line className="grid" x1={pad.left} x2={width - pad.right} y1={y(top * f)} y2={y(top * f)} />

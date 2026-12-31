@@ -26,6 +26,8 @@ export const config = {
     .split(',')
     .map(id => id.trim())
     .filter(Boolean),
+  // Tell the admins on Telegram about new feedback messages (FEEDBACK_TELEGRAM=false turns it off).
+  feedbackTelegram: env('FEEDBACK_TELEGRAM', 'true') === 'true',
   // Written by maps-pipeline (relative to the working directory, the repo in production).
   mapsStatusFile: env('MAPS_STATUS_FILE', 'maps-pipeline/update-status.json'),
   mapsDataVersionFile: env('MAPS_DATA_VERSION_FILE', 'maps-pipeline/out/data_version.json'),

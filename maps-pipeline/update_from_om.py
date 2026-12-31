@@ -8,7 +8,9 @@ Run weekly (see update-maps.sh and systemd/). Steps:
      are downloaded from the Organic Maps CDN and checked against the size and blake3 hash in its countries.json.
      When the published version lacks a map of the list (the list grew), that version is published again with it;
      the maps it already has are checked, not downloaded again.
-  3. They are published as out/maps/<v>/ with a countries.json that lists only them. data_version.json is then
+  3. They are published as out/maps/<v>/ with a countries.json that lists only them (read by apps up to
+     2026.12.31-4) and Organic Maps' full countries-all.json (newer apps download the other maps from the Organic
+     Maps servers, so they need the whole list). data_version.json is then
      bumped, and the app offers "Update all" on its next start. The neighbours are optional downloads in the app:
      "Update all" updates only the maps a phone has.
   4. Old version folders are deleted, except the newest KEEP_VERSIONS and those in pinned-versions.txt (the
@@ -49,6 +51,9 @@ USER_AGENT = "syria-om-maps-updater/1.0"
 # A free position in types.txt: the app maps it to its placeholder type (Classificator::GetStubType).
 STUB_TYPE = "mapswithme"
 STATUS_FILE = os.path.join(HERE, "update-status.json")
+# Organic Maps' full list, read by apps that download the maps outside COUNTRY_IDS from the Organic Maps servers.
+# Older apps read the pruned countries.json: their downloader would fail on the other maps.
+FULL_LIST = "countries-all.json"
 # What the last run did, written to STATUS_FILE when it ends.
 status = {}
 
@@ -113,6 +118,11 @@ def prune(node, wanted):
         children = [c for c in (prune(child, wanted) for child in node["g"]) if c is not None]
         return {**{k: v for k, v in node.items() if k != "g"}, "g": children} if children else None
     return dict(node) if node["id"] in wanted else None
+
+
+def full_list(upstream, version):
+    """Organic Maps' whole countries tree of a version, as published in FULL_LIST."""
+    return json.dumps(dict(upstream, v=version), ensure_ascii=False, indent=1)
 
 
 def leaves(node):
@@ -201,6 +211,12 @@ def main():
     wanted = set(WORLD_IDS) | {c.strip() for c in args.countries.split(",") if c.strip()}
     if latest <= current and not args.version:
         missing = wanted - published_ids(out_dir)
+        full_path = os.path.join(out_dir, "maps", str(current), FULL_LIST)
+        if not missing and not os.path.exists(full_path) and not args.dry_run:
+            # Published before FULL_LIST existed.
+            write_atomically(full_path, full_list(json.loads(fetch(f"{args.cdn}/maps/{current}/countries.json")),
+                                                  current))
+            log(f"added {FULL_LIST} to {current}")
         if not missing:
             log("up to date")
             status.update(result="up_to_date")
@@ -211,7 +227,8 @@ def main():
         log(f"would publish {latest}: {', '.join(sorted(wanted))}")
         return 0
 
-    tree = prune(json.loads(fetch(f"{args.cdn}/maps/{latest}/countries.json")), wanted)
+    upstream = json.loads(fetch(f"{args.cdn}/maps/{latest}/countries.json"))
+    tree = prune(upstream, wanted)
     found = {leaf["id"] for leaf in leaves(tree)} if tree else set()
     if found != wanted:
         return fail(f"version {latest} has no {sorted(wanted - found)}")
@@ -247,6 +264,7 @@ def main():
     tree["v"] = latest
     countries_json = json.dumps(tree, ensure_ascii=False, indent=1)
     write_atomically(os.path.join(staging, "countries.json"), countries_json)
+    write_atomically(os.path.join(staging, FULL_LIST), full_list(upstream, latest))
     if os.path.exists(final):
         shutil.rmtree(final)
     os.replace(staging, final)

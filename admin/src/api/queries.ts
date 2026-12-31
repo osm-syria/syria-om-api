@@ -15,6 +15,9 @@ import type {
   ActivityEvent,
   ActivityType,
   DeviceVersions,
+  FeedbackConversation,
+  FeedbackMessage,
+  FeedbackReply,
   LivePosition,
   NotificationAudience,
   NotificationBody,
@@ -28,6 +31,9 @@ import type {
   Page,
   PasswordResult,
   Profile,
+  RoadReport,
+  RoadReportAnswer,
+  RoadReportStats,
   Session,
   SessionDetail,
   Stats,
@@ -73,6 +79,14 @@ export interface ActivityFilters extends Paging {
   tz: string;
 }
 
+export interface RoadReportFilters extends Paging {
+  type: string;
+  status: string;
+  from: string;
+  to: string;
+  tz: string;
+}
+
 export interface SyncFilters extends Paging {
   userId: string;
 }
@@ -109,6 +123,28 @@ export const q = {
     queryOptions({
       queryKey: ['notificationFilters'],
       queryFn: () => api<NotificationFilterSet[]>('/admin/notification-filters'),
+    }),
+  feedback: () =>
+    queryOptions({
+      queryKey: ['feedback'],
+      queryFn: ({signal}) => api<Page<FeedbackConversation>>('/admin/feedback', {signal, query: {limit: 200}}),
+      refetchInterval: 15_000,
+    }),
+  feedbackUnseen: () =>
+    queryOptions({
+      queryKey: ['feedbackUnseen'],
+      queryFn: () => api<{messages: number; conversations: number}>('/admin/feedback/unseen'),
+      refetchInterval: 30_000,
+    }),
+  feedbackConversation: (userId: string) =>
+    queryOptions({
+      queryKey: ['feedback', userId],
+      queryFn: ({signal}) =>
+        api<{user: {id: string; phone: string | null; name: string | null}; messages: FeedbackMessage[]}>(
+          `/admin/feedback/${userId}`,
+          {signal},
+        ),
+      refetchInterval: 10_000,
     }),
   deviceVersions: () =>
     queryOptions({queryKey: ['deviceVersions'], queryFn: () => api<DeviceVersions>('/admin/devices/versions')}),
@@ -190,6 +226,31 @@ export const q = {
     queryOptions({
       queryKey: ['sync', f],
       queryFn: ({signal}) => api<Page<SyncBatch>>('/admin/sync-batches', {signal, query: {userId: f.userId, ...paging(f)}}),
+    }),
+  roadReports: (f: RoadReportFilters) =>
+    queryOptions({
+      queryKey: ['roadReports', f],
+      queryFn: ({signal}) =>
+        api<Page<RoadReport>>('/admin/road-reports', {
+          signal,
+          query: {
+            type: f.type,
+            status: f.status,
+            from: dayIso(f.from, f.tz),
+            to: dayIso(f.to, f.tz, true),
+            ...paging(f),
+          },
+        }),
+    }),
+  roadReportAnswers: (id: string) =>
+    queryOptions({
+      queryKey: ['roadReports', id, 'answers'],
+      queryFn: ({signal}) => api<RoadReportAnswer[]>(`/admin/road-reports/${id}/answers`, {signal}),
+    }),
+  roadReportStats: (days: number) =>
+    queryOptions({
+      queryKey: ['roadReports', 'stats', days],
+      queryFn: ({signal}) => api<RoadReportStats>('/admin/road-reports/stats', {signal, query: {days}}),
     }),
   live: (minutes: number) =>
     queryOptions({
@@ -299,5 +360,39 @@ export function useDeleteFilterSet() {
   return useMutation({
     mutationFn: (id: string) => api<void>(`/admin/notification-filters/${id}`, {method: 'DELETE'}),
     onSettled: () => void client.invalidateQueries({queryKey: ['notificationFilters']}),
+  });
+}
+
+/** A reply of the team (text, voice note or photo); the same id twice is stored once. */
+export function useFeedbackReply(userId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: FeedbackReply) =>
+      api<FeedbackMessage>(`/admin/feedback/${userId}`, {method: 'POST', body: JSON.stringify(body)}),
+    onSettled: () => void client.invalidateQueries({queryKey: ['feedback']}),
+  });
+}
+
+/** The open conversation was seen up to [upTo]: two blue ticks on the phone. */
+export function useFeedbackSeen() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({userId, upTo}: {userId: string; upTo: number}) =>
+      api<{seen: number}>(`/admin/feedback/${userId}/seen`, {method: 'POST', body: JSON.stringify({upTo})}),
+    onSuccess: res => {
+      if (res.seen > 0) {
+        void client.invalidateQueries({queryKey: ['feedback']});
+        void client.invalidateQueries({queryKey: ['feedbackUnseen']});
+      }
+    },
+  });
+}
+
+/** Takes an active road report off the map; it stays in the statistics. */
+export function useRemoveRoadReport() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api<{removed: boolean}>(`/admin/road-reports/${id}`, {method: 'DELETE'}),
+    onSettled: () => void client.invalidateQueries({queryKey: ['roadReports']}),
   });
 }

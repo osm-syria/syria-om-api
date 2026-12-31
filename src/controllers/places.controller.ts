@@ -1,7 +1,8 @@
 import {authenticate} from '@loopback/authentication';
 import {inject, service} from '@loopback/core';
 import {del, get, HttpErrors, param, patch, post, put, requestBody} from '@loopback/rest';
-import {SecurityBindings, securityId, UserProfile} from '@loopback/security';
+import {SecurityBindings, UserProfile} from '@loopback/security';
+import {requirePhoneUser} from '../auth/phone-account';
 import {LIST_FILE_RE, MAX_TARGETS, PlaceInput, PlacesService} from '../services/places.service';
 import {UserService} from '../services/user.service';
 import {json} from './schemas';
@@ -27,15 +28,8 @@ export class PlacesController {
     @service(PlacesService) private places: PlacesService,
   ) {}
 
-  private async phoneUser(): Promise<string> {
-    const user = await this.users.findById(this.profile[securityId]);
-    if (!user) throw new HttpErrors.Unauthorized('User no longer exists');
-    if (user.anonymous || !user.phone_e164) {
-      const err = new HttpErrors.Forbidden('Sign in with a phone number to share places between devices');
-      Object.assign(err, {code: 'phone_account_required'});
-      throw err;
-    }
-    return user.id;
+  private phoneUser(): Promise<string> {
+    return requirePhoneUser(this.users, this.profile, 'Sign in with a phone number to share places between devices');
   }
 
   /** The devices signed in to this account; `current` marks the one asking. */

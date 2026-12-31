@@ -9,7 +9,7 @@ out/
   data_version.json            -> [{"0": 261116}]   (app checks this for new versions)
   countries.json               (copy of the current version's list)
   maps/261116/
-    World.mwm  WorldCoasts.mwm  Syria.mwm  countries.json
+    World.mwm  WorldCoasts.mwm  Syria.mwm  countries.json  countries-all.json
     Lebanon.mwm  Jordan.mwm  Iraq_North.mwm  Iraq_South.mwm
     Turkey_Mediterranean Region.mwm  Turkey_Southeastern Anatolia Region.mwm
 ```
@@ -49,8 +49,11 @@ week whether Organic Maps released newer map data (they release on no fixed day,
    and checks the size and blake3 hash of each against the CDN's `countries.json`. When the published version
    lacks a map of the list (the list grew), that version is published again with it, without downloading the
    maps it already has;
-3. publishes `out/maps/<v>/` with a `countries.json` listing only those files, then bumps `out/countries.json`
-   and `out/data_version.json`. Phones see the update the next time the map opens ("Update all", ~160 MB);
+3. publishes `out/maps/<v>/` with a `countries.json` listing only those files and Organic Maps' full
+   `countries-all.json`, then bumps `out/countries.json` and `out/data_version.json`. Apps after 2026.12.31-4 read
+   `countries-all.json` and download the other countries' maps from the Organic Maps servers; older apps read
+   `countries.json` and see only our maps. A version published before this gets `countries-all.json` on the next
+   run. Phones see the update the next time the map opens ("Update all", ~160 MB);
 4. deletes old version folders, keeping the newest 4 (`KEEP_VERSIONS`) and the versions in
    `pinned-versions.txt`: those bundled in released APKs, which a fresh install downloads on its first start.
    **Add the bundled version (`data/countries.json` "v" in the app repo) of every released APK there.**
@@ -96,6 +99,12 @@ Without systemd, a cron line every Friday: `0 3 * * 5 /opt/syria-om-api/maps-pip
 >> /var/log/syria-maps-update.log 2>&1`.
 
 ## Important: the app's bundled files must match
+
+**Since the app version after 2026.12.31-4** the app ships Organic Maps' full `data/countries.json`,
+`data/packed_polygons.bin` and `data/twm_grid.json` for the published version, unchanged: maps outside
+`COUNTRY_IDS` come from the Organic Maps servers (the list of our maps is `OwnMaps.kt` in the app and must match
+`COUNTRY_IDS`). Before releasing such an APK, the server must have `maps/<v>/countries-all.json` for its version.
+The rest of this section applies to the APKs up to 2026.12.31-4.
 
 The app ships two files from the Organic Maps repo that must describe the same set of countries as
 the server:
