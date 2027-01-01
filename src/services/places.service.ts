@@ -87,6 +87,35 @@ export class PlacesService {
     return !!row;
   }
 
+  /**
+   * Removes another device of this account from "Send to my devices": signs it out (its refresh tokens are revoked,
+   * so it leaves the list) and deletes the places waiting for it. The device row stays: trips and events point to it.
+   * Returns the number of places deleted, or undefined when the device is not on this account.
+   */
+  async removeDevice(userId: string, currentDeviceId: string, deviceId: string): Promise<number | undefined> {
+    if (deviceId === currentDeviceId)
+      throw new HttpErrors.BadRequest('This is the device asking: sign out on this device instead');
+    if (!UUID_RE.test(deviceId)) return undefined;
+    return this.db.tx(async c => {
+      const own = await c.query('SELECT 1 FROM devices WHERE id = $1 AND user_id = $2', [deviceId, userId]);
+      if (!own.rowCount) return undefined;
+      await c.query(
+        'UPDATE refresh_tokens SET revoked_at = now() WHERE device_id = $1 AND user_id = $2 AND revoked_at IS NULL',
+        [deviceId, userId],
+      );
+      const places = await c.query('DELETE FROM shared_places WHERE user_id = $1 AND to_device_id = $2', [
+        userId,
+        deviceId,
+      ]);
+      await c.query(
+        `INSERT INTO activity_events (user_id, device_id, type, occurred_at, payload)
+         VALUES ($1, $2, 'device_removed', now(), $3)`,
+        [userId, currentDeviceId, JSON.stringify({device: deviceId, places: places.rowCount ?? 0})],
+      );
+      return places.rowCount ?? 0;
+    });
+  }
+
   /** Queues the place for each target device; all of them must be signed in to this account. */
   async send(userId: string, fromDeviceId: string, toDeviceIds: string[], place: PlaceInput): Promise<number> {
     const targets = [...new Set(toDeviceIds)];

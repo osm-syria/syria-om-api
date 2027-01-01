@@ -10,6 +10,7 @@ import {
 import type {FeatureCollection} from 'geojson';
 import {useEffect} from 'react';
 import {addDays, zonedDayStart} from '../i18n/time';
+import type {Period} from '../stats/period';
 import {api} from './client';
 import type {
   ActivityEvent,
@@ -100,7 +101,7 @@ function dayIso(day: string, tz: string, endOfDay = false): string | undefined {
 // Query factories: one place for each key and fetcher, reused by hooks, prefetching and invalidation.
 export const q = {
   me: () => queryOptions({queryKey: ['me'], queryFn: () => api<Profile>('/admin/me'), staleTime: 5 * 60_000}),
-  stats: (days: number) => queryOptions({queryKey: ['stats', days], queryFn: () => api<Stats>('/admin/stats', {query: {days}})}),
+  stats: (days: Period) => queryOptions({queryKey: ['stats', days], queryFn: () => api<Stats>('/admin/stats', {query: {days}})}),
   maps: () => queryOptions({queryKey: ['maps'], queryFn: () => api<MapState>('/admin/maps')}),
   notificationOptions: () =>
     queryOptions({
@@ -247,7 +248,7 @@ export const q = {
       queryKey: ['roadReports', id, 'answers'],
       queryFn: ({signal}) => api<RoadReportAnswer[]>(`/admin/road-reports/${id}/answers`, {signal}),
     }),
-  roadReportStats: (days: number) =>
+  roadReportStats: (days: Period) =>
     queryOptions({
       queryKey: ['roadReports', 'stats', days],
       queryFn: ({signal}) => api<RoadReportStats>('/admin/road-reports/stats', {signal, query: {days}}),

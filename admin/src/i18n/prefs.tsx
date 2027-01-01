@@ -50,6 +50,8 @@ export interface Formatters {
   time: (d: string | null | undefined) => string;
   /** A calendar day (yyyy-mm-dd, no time) such as a chart bar; never shifted by the zone. */
   day: (day: string, withYear?: boolean) => string;
+  /** The month and year of a calendar day (yyyy-mm-dd), such as a monthly chart bar. */
+  month: (day: string) => string;
   relative: (d: string | null | undefined) => string;
 }
 
@@ -64,6 +66,7 @@ function formatters(lang: Lang, timeZone: string): Formatters {
   const timeFmt = new Intl.DateTimeFormat(locale, {timeStyle: 'medium', timeZone});
   const dayFmt = new Intl.DateTimeFormat(locale, {day: 'numeric', month: 'short', timeZone: 'UTC'});
   const dayYearFmt = new Intl.DateTimeFormat(locale, {dateStyle: 'medium', timeZone: 'UTC'});
+  const monthFmt = new Intl.DateTimeFormat(locale, {month: 'short', year: 'numeric', timeZone: 'UTC'});
   const rel = new Intl.RelativeTimeFormat(locale, {numeric: 'auto'});
   return {
     num: n => (n === null || n === undefined || n === '' ? '–' : num.format(Number(n))),
@@ -82,6 +85,7 @@ function formatters(lang: Lang, timeZone: string): Formatters {
     dateTime: d => (d ? dtFmt.format(new Date(d)) : '–'),
     time: d => (d ? timeFmt.format(new Date(d)) : '–'),
     day: (day, withYear = false) => (withYear ? dayYearFmt : dayFmt).format(new Date(`${day.slice(0, 10)}T00:00:00Z`)),
+    month: day => monthFmt.format(new Date(`${day.slice(0, 10)}T00:00:00Z`)),
     relative: d => {
       if (!d) return '–';
       const diff = (new Date(d).getTime() - Date.now()) / 1000;

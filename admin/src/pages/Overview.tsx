@@ -3,21 +3,27 @@ import {useState} from 'react';
 import {Link, useNavigate} from 'react-router';
 import {q} from '../api/queries';
 import type {BatteryStat, DeviceVersions, MapState} from '../api/types';
-import {Kpi, PageHeader, Segmented, SessionStatusPill, UserLabel} from '../components/Bits';
+import {Kpi, PageHeader, PeriodNote, PeriodPicker, Segmented, SessionStatusPill, UserLabel} from '../components/Bits';
 import {Road, Roundabout} from '../components/Brand';
-import {DailyChart} from '../components/DailyChart';
+import {DailyChart, useChartBars} from '../components/DailyChart';
 import {Icon} from '../components/Icon';
 import {ErrorState} from '../components/States';
 import {usePrefs} from '../i18n/prefs';
+import type {Period} from '../stats/period';
+
+const CHART_TITLE = {
+  sessions: {day: 'perDay', week: 'perWeek', month: 'perMonth'},
+  km: {day: 'distancePerDay', week: 'distancePerWeek', month: 'distancePerMonth'},
+} as const;
 
 const RECENT = {page: 1, pageSize: 6, userId: '', status: '', from: '', to: '', sort: 'started', order: 'desc' as const, tz: ''};
 
 export default function Overview() {
   const {t, fmt} = usePrefs();
   const navigate = useNavigate();
-  const [days, setDays] = useState(30);
+  const [period, setPeriod] = useState<Period>(30);
   const [metric, setMetric] = useState<'sessions' | 'km'>('sessions');
-  const stats = useQuery(q.stats(days));
+  const stats = useQuery(q.stats(period));
   const recent = useQuery(q.sessions(RECENT));
   const live = useQuery(q.live(15));
   const maps = useQuery(q.maps());
@@ -25,6 +31,9 @@ export default function Overview() {
   const totals = stats.data?.totals;
   const links = stats.data?.shareLinks;
   const places = stats.data?.devicePlaces;
+  const since = stats.data?.since;
+  const chart = useChartBars(stats.data?.daily, period, since, metric);
+  const chartTitle = t(CHART_TITLE[metric][chart.unit]);
 
   const dash = <span className="skeleton" style={{width: 64, height: 26}} />;
   const val = (v: React.ReactNode) => (totals ? v : dash);
@@ -75,9 +84,7 @@ export default function Overview() {
       <section className="card">
         <header className="card-head">
           <h2>{t('shareLinks')}</h2>
-          <small>
-            {fmt.num(days)} {t('days')}
-          </small>
+          <PeriodNote period={period} since={since} />
         </header>
         <div className="kpis">
           <Kpi icon="link" label={t('slViews')} value={val(fmt.num(links?.views))} />
@@ -90,9 +97,7 @@ export default function Overview() {
       <section className="card">
         <header className="card-head">
           <h2>{t('devicePlaces')}</h2>
-          <small>
-            {fmt.num(days)} {t('days')}
-          </small>
+          <PeriodNote period={period} since={since} />
         </header>
         <div className="kpis">
           <Kpi icon="phone" label={t('dpSent')} value={val(fmt.num(places?.places_sent))} accent />
@@ -102,14 +107,14 @@ export default function Overview() {
         </div>
       </section>
 
-      <BatteryCard rows={stats.data?.battery} days={days} />
+      <BatteryCard rows={stats.data?.battery} period={period} since={since} />
 
       <MapDataCard state={maps.data} />
 
       <div className="grid-2">
         <section className="card">
           <header className="card-head">
-            <h2>{metric === 'km' ? t('distancePerDay') : t('perDay')}</h2>
+            <h2>{chartTitle}</h2>
             <div className="card-tools">
               <Segmented
                 label={t('perDay')}
@@ -120,16 +125,11 @@ export default function Overview() {
                   {value: 'km', label: t('km')},
                 ]}
               />
-              <Segmented
-                label={t('days')}
-                value={days}
-                onChange={setDays}
-                options={[7, 30, 90].map(d => ({value: d, label: `${d}`}))}
-              />
+              <PeriodPicker value={period} onChange={setPeriod} />
             </div>
           </header>
           {stats.data ? (
-            <DailyChart daily={stats.data.daily} days={days} metric={metric} />
+            <DailyChart bars={chart.bars} unit={chart.unit} metric={metric} label={chartTitle} />
           ) : (
             <div className="skeleton" style={{height: 220}} />
           )}
@@ -271,7 +271,15 @@ function DevicesCard({data}: {data: DeviceVersions | undefined}) {
 const BATTERY_PILL = {unrestricted: 'green', optimized: 'amber', restricted: 'red', unknown: ''} as const;
 
 /** Trips by battery setting at their start, with their gaps: shows whether the app's notice helps. */
-function BatteryCard({rows, days}: {rows: BatteryStat[] | undefined; days: number}) {
+function BatteryCard({
+  rows,
+  period,
+  since,
+}: {
+  rows: BatteryStat[] | undefined;
+  period: Period;
+  since: string | null | undefined;
+}) {
   const {t, fmt} = usePrefs();
   const sum = (k: 'trips' | 'users') => rows?.reduce((s, r) => s + r[k], 0) ?? 0;
   const trips = sum('trips');
@@ -281,9 +289,7 @@ function BatteryCard({rows, days}: {rows: BatteryStat[] | undefined; days: numbe
     <section className="card">
       <header className="card-head">
         <h2>{t('batteryCard')}</h2>
-        <small>
-          {fmt.num(days)} {t('days')}
-        </small>
+        <PeriodNote period={period} since={since} />
       </header>
       <p className="muted">{t('batteryCardHint')}</p>
       {!rows ? (

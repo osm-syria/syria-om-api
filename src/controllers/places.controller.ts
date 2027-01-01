@@ -65,6 +65,19 @@ export class PlacesController {
     return {id, name: body.name?.trim() || null};
   }
 
+  /**
+   * Removes another device of this account (a replaced phone): it is signed out at its next token refresh, and the
+   * places waiting for it are deleted. `deviceId` is the device asking, which cannot remove itself.
+   */
+  @del('/me/devices/{id}')
+  async removeDevice(@param.path.string('id') id: string, @param.query.string('deviceId') deviceId: string) {
+    const userId = await this.phoneUser();
+    const current = await this.places.requireOwnDevice(userId, deviceId);
+    const placesDeleted = await this.places.removeDevice(userId, current, id);
+    if (placesDeleted === undefined) throw new HttpErrors.NotFound('No such device on this account');
+    return {id, removed: true, placesDeleted};
+  }
+
   @post('/me/places/send')
   async send(
     @requestBody(

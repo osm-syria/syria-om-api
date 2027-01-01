@@ -1,6 +1,7 @@
 import {useState, type ReactNode} from 'react';
 import type {SessionStatus, User} from '../api/types';
 import {usePrefs} from '../i18n/prefs';
+import {PERIODS, type Period} from '../stats/period';
 import {Icon, type IconName} from './Icon';
 
 export function PageHeader({title, text, actions}: {title: string; text?: string; actions?: ReactNode}) {
@@ -132,6 +133,31 @@ export function Segmented<V extends string | number>({
       ))}
     </div>
   );
+}
+
+/** The period picker of the statistics: 7, 30 or 90 days, or all time. */
+export function PeriodPicker({value, onChange}: {value: Period; onChange: (p: Period) => void}) {
+  const {t} = usePrefs();
+  return (
+    <Segmented
+      label={t('days')}
+      value={value}
+      onChange={onChange}
+      options={PERIODS.map(p => ({value: p, label: p === 'all' ? t('periodAll') : `${p}`}))}
+    />
+  );
+}
+
+/** The period a card's figures cover: "30 days", or "since 12 Mar 2026" for all time. */
+export function PeriodNote({period, since}: {period: Period; since: string | null | undefined}) {
+  const {t, fmt} = usePrefs();
+  if (period !== 'all')
+    return (
+      <small>
+        {fmt.num(period)} {t('days')}
+      </small>
+    );
+  return <small>{since ? `${t('since')} ${fmt.day(since, true)}` : t('periodAll')}</small>;
 }
 
 export function CopyButton({text, label}: {text: string; label?: string}) {

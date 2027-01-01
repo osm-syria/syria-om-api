@@ -16,6 +16,7 @@ describe('Places between devices and bookmark lists (integration)', function () 
   const deviceA = crypto.randomUUID();
   const deviceB = crypto.randomUUID();
   const deviceC = crypto.randomUUID();
+  const oldDevice = crypto.randomUUID();
   let authA = '';
   let authB = '';
   let authC = '';
@@ -63,7 +64,9 @@ describe('Places between devices and bookmark lists (integration)', function () 
   after(async () => {
     if (!app) return;
     const pool = new Pool({connectionString: config.databaseUrl});
-    await pool.query('DELETE FROM devices WHERE id = ANY($1::uuid[])', [[deviceA, deviceB, deviceC, anonymousDevice]]);
+    await pool.query('DELETE FROM devices WHERE id = ANY($1::uuid[])', [
+      [deviceA, deviceB, deviceC, oldDevice, anonymousDevice],
+    ]);
     await pool.query('DELETE FROM users WHERE phone_e164 = ANY($1)', [[phone, otherPhone]]);
     await pool.end();
     await client.delete('/me').set('Authorization', authAnonymous);
@@ -140,6 +143,58 @@ describe('Places between devices and bookmark lists (integration)', function () 
       .set('Authorization', authA)
       .send({deviceId: deviceA, toDeviceIds: [device], place})
       .expect(400);
+  });
+
+  it('removes an old device: signed out, its waiting places deleted, its row kept', async () => {
+    const login = await client
+      .post('/auth/pin/login')
+      .send({phone, pin: '135790', device: {id: oldDevice, model: 'Galaxy A52'}})
+      .expect(200);
+    const listed = async () =>
+      (await client.get(`/me/devices?deviceId=${deviceA}`).set('Authorization', authA).expect(200)).body.devices.map(
+        (d: {id: string}) => d.id,
+      );
+    const sendToOld = () =>
+      client
+        .post('/me/places/send')
+        .set('Authorization', authA)
+        .send({deviceId: deviceA, toDeviceIds: [oldDevice], place});
+    const remove = (id: string, auth = authA, from: string = deviceA) =>
+      client.delete(`/me/devices/${id}?deviceId=${from}`).set('Authorization', auth);
+    expect(await listed()).to.containEql(oldDevice);
+    await sendToOld().expect(200);
+
+    // Not the device asking, not another account's device, not an anonymous account.
+    await remove(deviceA).expect(400);
+    await remove(deviceC).expect(404);
+    await remove('not-a-uuid').expect(404);
+    await remove(oldDevice, authAnonymous, anonymousDevice).expect(403);
+
+    const res = await remove(oldDevice).expect(200);
+    expect(res.body).to.containDeep({id: oldDevice, removed: true, placesDeleted: 1});
+    expect(await listed()).to.not.containEql(oldDevice);
+    await sendToOld().expect(400);
+    await client.post('/auth/refresh').send({refreshToken: login.body.refreshToken}).expect(401);
+
+    const pool = new Pool({connectionString: config.databaseUrl});
+    try {
+      expect((await pool.query('SELECT 1 FROM devices WHERE id = $1', [oldDevice])).rowCount).to.equal(1);
+      expect((await pool.query('SELECT 1 FROM shared_places WHERE to_device_id = $1', [oldDevice])).rowCount).to.equal(0);
+      const event = await pool.query(
+        "SELECT device_id, payload FROM activity_events WHERE type = 'device_removed' AND payload->>'device' = $1",
+        [oldDevice],
+      );
+      expect(event.rows[0]).to.containDeep({device_id: deviceA, payload: {device: oldDevice, places: 1}});
+    } finally {
+      await pool.end();
+    }
+
+    // Still in use, it signs in again and is back in the list.
+    await client
+      .post('/auth/pin/login')
+      .send({phone, pin: '135790', device: {id: oldDevice, model: 'Galaxy A52'}})
+      .expect(200);
+    expect(await listed()).to.containEql(oldDevice);
   });
 
   it('keeps lists by file name with versions, and refuses to overwrite another device change', async () => {

@@ -7,6 +7,7 @@ import {DeviceVersionRow, readLatestReleases, releaseOf, summarizeVersions} from
 import {DbService} from '../services/db.service';
 import {MapUpdateService} from '../services/map-update.service';
 import {mapSession, SESSION_COLS, sessionGeoJson, sessionPoints, SessionRow} from '../services/session-queries';
+import {PERIOD_FIRST_DAY, statsDays} from '../services/stats-period';
 import {TokenService} from '../services/token.service';
 import {
   generatePassword,
@@ -154,7 +155,8 @@ export class AdminController {
   }
 
   @get('/admin/stats')
-  async stats(@param.query.integer('days') days?: number) {
+  async stats(@param.query.string('days') days?: string) {
+    const span = statsDays(days);
     const totals = await this.db.one(
       `SELECT (SELECT count(*)::int FROM users WHERE role = 'user') AS users,
               (SELECT count(*)::int FROM users WHERE last_seen_at > now() - interval '7 days') AS active_users_7d,
@@ -168,11 +170,11 @@ export class AdminController {
               (SELECT max(received_at) FROM sync_batches) AS last_sync_at`,
     );
     const daily = await this.db.query(
-      `SELECT day, sum(sessions)::int AS sessions, sum(distance_m)::float8 AS distance_m,
+      `SELECT to_char(day, 'YYYY-MM-DD') AS day, sum(sessions)::int AS sessions, sum(distance_m)::float8 AS distance_m,
               sum(moving_time_s)::bigint AS moving_time_s, count(DISTINCT user_id)::int AS users
-       FROM daily_user_stats WHERE day >= (now() - ($1 || ' days')::interval)::date
+       FROM daily_user_stats WHERE day >= ${PERIOD_FIRST_DAY}
        GROUP BY day ORDER BY day`,
-      [String(clamp(days, 30, 365))],
+      [span],
     );
     // The shared-link funnel over the same days: landing page visits and taps (website), installs (app).
     const shareLinks = await this.db.one(
@@ -181,50 +183,54 @@ export class AdminController {
               COALESCE(sum(count) FILTER (WHERE kind = 'open_app'), 0)::int AS app_opens,
               (SELECT count(*)::int FROM activity_events
                 WHERE type = 'install_source' AND payload ->> 'source' = 'share_link'
-                  AND occurred_at >= (now() - ($1 || ' days')::interval)::date) AS installs
-       FROM share_link_hits WHERE day >= (now() - ($1 || ' days')::interval)::date`,
-      [String(clamp(days, 30, 365))],
+                  AND occurred_at >= ${PERIOD_FIRST_DAY}) AS installs
+       FROM share_link_hits WHERE day >= ${PERIOD_FIRST_DAY}`,
+      [span],
     );
     // Places sent between the devices of one account (counted from events, the places themselves are deleted
     // once delivered) and the bookmark lists kept on the server. Never what or where the places are.
     const devicePlaces = await this.db.one(
       `SELECT (SELECT COALESCE(sum((payload ->> 'devices')::int), 0)::int FROM activity_events
-                WHERE type = 'place_sent' AND occurred_at >= (now() - ($1 || ' days')::interval)::date) AS places_sent,
+                WHERE type = 'place_sent' AND occurred_at >= ${PERIOD_FIRST_DAY}) AS places_sent,
               (SELECT count(DISTINCT user_id)::int FROM activity_events
-                WHERE type = 'place_sent' AND occurred_at >= (now() - ($1 || ' days')::interval)::date) AS senders,
+                WHERE type = 'place_sent' AND occurred_at >= ${PERIOD_FIRST_DAY}) AS senders,
               (SELECT count(*)::int FROM bookmark_lists WHERE deleted_at IS NULL) AS lists,
               (SELECT count(DISTINCT user_id)::int FROM bookmark_lists WHERE deleted_at IS NULL) AS list_users`,
-      [String(clamp(days, 30, 365))],
+      [span],
     );
     // Battery setting at the start of the trips over the same days, to see whether the app's notice helps:
     // users by the setting of their latest trip, and the trips' gaps (over a minute between two points of one
-    // segment, so pauses do not count) and restarts after Android stopped the app.
+    // segment, so pauses do not count; kept with each trip) and restarts after Android stopped the app.
     const battery = await this.db.query(
       `WITH trips AS (
-         SELECT session_id, user_id, started_at, restarts, COALESCE(mode_at_start, 'unknown') AS mode
-         FROM recording_battery WHERE started_at >= (now() - ($1 || ' days')::interval)::date
+         SELECT user_id, started_at, restarts, gap_count, COALESCE(mode_at_start, 'unknown') AS mode
+         FROM recording_battery WHERE started_at >= ${PERIOD_FIRST_DAY}
        ), latest AS (
          SELECT DISTINCT ON (user_id) user_id, mode FROM trips ORDER BY user_id, started_at DESC
-       ), gaps AS (
-         SELECT session_id, count(*) FILTER (WHERE gap > interval '60 seconds')::int AS gaps
-         FROM (SELECT p.session_id,
-                      p.recorded_at - lag(p.recorded_at) OVER (PARTITION BY p.session_id, p.segment_id
-                                                               ORDER BY p.recorded_at) AS gap
-               FROM location_points p JOIN trips t ON t.session_id = p.session_id
-               WHERE p.recorded_at >= (now() - ($1 || ' days')::interval)::date) g
-         GROUP BY session_id
        )
        SELECT t.mode,
               count(*)::int AS trips,
               (SELECT count(*)::int FROM latest l WHERE l.mode = t.mode) AS users,
-              count(*) FILTER (WHERE COALESCE(g.gaps, 0) > 0)::int AS trips_with_gaps,
-              COALESCE(sum(g.gaps), 0)::int AS gaps,
+              count(*) FILTER (WHERE t.gap_count > 0)::int AS trips_with_gaps,
+              COALESCE(sum(t.gap_count), 0)::int AS gaps,
               COALESCE(sum(t.restarts), 0)::int AS restarts
-       FROM trips t LEFT JOIN gaps g ON g.session_id = t.session_id
+       FROM trips t
        GROUP BY t.mode ORDER BY trips DESC`,
-      [String(clamp(days, 30, 365))],
+      [span],
     );
-    return {totals, daily, shareLinks, devicePlaces, battery};
+    // The first day with data in the period (trips, shared-link visits, installs or places sent), so the page
+    // can say "since 12 March 2026"; null when there is none.
+    const first = await this.db.one<{since: string | null}>(
+      `SELECT to_char(LEAST(
+                (SELECT min((started_at AT TIME ZONE 'UTC')::date) FROM tracking_sessions
+                  WHERE started_at >= ${PERIOD_FIRST_DAY}),
+                (SELECT min(day) FROM share_link_hits WHERE day >= ${PERIOD_FIRST_DAY}),
+                (SELECT min(occurred_at)::date FROM activity_events
+                  WHERE type IN ('install_source', 'place_sent') AND occurred_at >= ${PERIOD_FIRST_DAY})
+              ), 'YYYY-MM-DD') AS since`,
+      [span],
+    );
+    return {totals, daily, shareLinks, devicePlaces, battery, since: first?.since ?? null};
   }
 
   @get('/admin/users')

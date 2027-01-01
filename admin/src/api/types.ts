@@ -190,6 +190,8 @@ export interface Stats {
   shareLinks: ShareLinkStats;
   devicePlaces: DevicePlacesStats;
   battery: BatteryStat[];
+  /** The first day (yyyy-mm-dd) with data in the period, null when there is none. */
+  since: string | null;
 }
 
 export type UserStatus = 'active' | 'blocked';
@@ -450,4 +452,6 @@ export interface RoadReportStats {
     reports: number;
     denied: number;
   }[];
+  /** The first day (yyyy-mm-dd) with reports in the period, null when there is none. */
+  since: string | null;
 }

@@ -5,6 +5,7 @@ import {SecurityBindings, securityId, UserProfile} from '@loopback/security';
 import {requireAdmin} from '../auth/jwt.strategy';
 import {DbService} from '../services/db.service';
 import {ROAD_REPORT_TYPES} from '../services/road-reports.rules';
+import {PERIOD_START, statsDays} from '../services/stats-period';
 import {UserService} from '../services/user.service';
 
 const clamp = (v: number | undefined, def: number, max: number) => Math.min(Math.max(v ?? def, 1), max);
@@ -81,13 +82,13 @@ export class AdminRoadReportsController {
     return {removed: true};
   }
 
-  /** Reports per type and day, and the users whose reports are often denied. */
+  /** Reports per type and day, the users whose reports are often denied, and the first day with reports. */
   @get('/admin/road-reports/stats')
-  async stats(@param.query.integer('days') days?: number) {
-    const span = String(clamp(days, 30, 365));
-    const perDay = await this.db.query(
+  async stats(@param.query.string('days') days?: string) {
+    const span = statsDays(days);
+    const perDay = await this.db.query<{day: string; type: string; n: number}>(
       `SELECT to_char(date_trunc('day', created_at), 'YYYY-MM-DD') AS day, type, count(*)::int AS n
-       FROM road_reports WHERE created_at > now() - ($1 || ' days')::interval AND status <> 'merged'
+       FROM road_reports WHERE created_at > ${PERIOD_START} AND status <> 'merged'
        GROUP BY 1, 2 ORDER BY 1, 2`,
       [span],
     );
@@ -95,7 +96,7 @@ export class AdminRoadReportsController {
       `SELECT r.type, count(*)::int AS reports, sum(r.confirmations)::int AS confirmations,
               sum(r.denials)::int AS denials,
               count(*) FILTER (WHERE r.removed_by = 'answers')::int AS "removedByAnswers"
-       FROM road_reports r WHERE r.created_at > now() - ($1 || ' days')::interval AND r.status <> 'merged'
+       FROM road_reports r WHERE r.created_at > ${PERIOD_START} AND r.status <> 'merged'
        GROUP BY 1 ORDER BY 2 DESC`,
       [span],
     );
@@ -105,11 +106,12 @@ export class AdminRoadReportsController {
               u.status AS "userStatus", count(*)::int AS reports,
               count(*) FILTER (WHERE r.denials > r.confirmations)::int AS denied
        FROM road_reports r JOIN users u ON u.id = r.user_id
-       WHERE r.created_at > now() - ($1 || ' days')::interval AND r.status <> 'late'
+       WHERE r.created_at > ${PERIOD_START} AND r.status <> 'late'
        GROUP BY u.id HAVING count(*) >= 3 AND count(*) FILTER (WHERE r.denials > r.confirmations) * 2 > count(*)
        ORDER BY denied DESC LIMIT 50`,
       [span],
     );
-    return {perDay, perType, denied};
+    // The first day with reports in the period (perDay is in day order), for "since 12 March 2026".
+    return {perDay, perType, denied, since: perDay[0]?.day ?? null};
   }
 }

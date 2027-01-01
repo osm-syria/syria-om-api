@@ -3,14 +3,15 @@ import {lazy, Suspense, useCallback, useMemo, useState} from 'react';
 import {Link} from 'react-router';
 import {q, usePagedQuery, useRemoveRoadReport, useUpdateUser} from '../api/queries';
 import type {RoadReport, RoadReportStatus, RoadReportType, UserStatus} from '../api/types';
-import {PageHeader, Pill, Segmented, ShortId, UserLabel} from '../components/Bits';
-import {DailyChart} from '../components/DailyChart';
+import {PageHeader, PeriodNote, PeriodPicker, Pill, Segmented, ShortId, UserLabel} from '../components/Bits';
+import {DailyChart, useChartBars} from '../components/DailyChart';
 import {DataTable, type Column} from '../components/DataTable';
 import {Icon} from '../components/Icon';
 import {EmptyState, ErrorState} from '../components/States';
 import {useUrlState} from '../hooks/useUrlState';
 import {usePrefs} from '../i18n/prefs';
 import {reportsPerDay, ROAD_REPORT_TYPES, TYPE_EMOJI} from '../roadReports/kinds';
+import type {Period} from '../stats/period';
 
 // Leaflet and its CSS are only downloaded with this page's map.
 const RoadReportsMap = lazy(() => import('../components/map/RoadReportsMap'));
@@ -345,13 +346,12 @@ function ReportPanel({r}: {r: RoadReport}) {
 /** Reports per day (of the type picked in the filters) and per type, and the reporters drivers often deny. */
 function Stats({type}: {type: RoadReportType | ''}) {
   const {t, fmt} = usePrefs();
-  const [days, setDays] = useState(30);
-  const stats = useQuery(q.roadReportStats(days));
+  const [period, setPeriod] = useState<Period>(30);
+  const stats = useQuery(q.roadReportStats(period));
   const s = stats.data;
   const daily = useMemo(() => (s ? reportsPerDay(s.perDay, type) : []), [s, type]);
-  const daysPicker = (
-    <Segmented label={t('days')} value={days} onChange={setDays} options={[7, 30, 90].map(d => ({value: d, label: `${d}`}))} />
-  );
+  const chart = useChartBars(daily, period, s?.since, 'sessions');
+  const chartTitle = t(({day: 'rrPerDay', week: 'rrPerWeek', month: 'rrPerMonth'} as const)[chart.unit]);
 
   return (
     <>
@@ -360,9 +360,7 @@ function Stats({type}: {type: RoadReportType | ''}) {
         <section className="card">
           <header className="card-head">
             <h2>{t('rrPerType')}</h2>
-            <small>
-              {fmt.num(days)} {t('days')}
-            </small>
+            <PeriodNote period={period} since={s?.since} />
           </header>
           {!s ? (
             <div className="skeleton" style={{height: 160}} />
@@ -401,7 +399,7 @@ function Stats({type}: {type: RoadReportType | ''}) {
         <section className="card">
           <header className="card-head">
             <h2>
-              {t('rrPerDay')}
+              {chartTitle}
               {type && (
                 <small className="muted">
                   {' '}
@@ -409,10 +407,12 @@ function Stats({type}: {type: RoadReportType | ''}) {
                 </small>
               )}
             </h2>
-            <div className="card-tools">{daysPicker}</div>
+            <div className="card-tools">
+              <PeriodPicker value={period} onChange={setPeriod} />
+            </div>
           </header>
           {s ? (
-            <DailyChart daily={daily} days={days} metric="sessions" label={t('rrPerDay')} />
+            <DailyChart bars={chart.bars} unit={chart.unit} metric="sessions" label={chartTitle} />
           ) : (
             <div className="skeleton" style={{height: 220}} />
           )}
@@ -422,9 +422,7 @@ function Stats({type}: {type: RoadReportType | ''}) {
       <section className="card rr-stats">
         <header className="card-head">
           <h2>{t('rrDenied')}</h2>
-          <small>
-            {fmt.num(days)} {t('days')}
-          </small>
+          <PeriodNote period={period} since={s?.since} />
         </header>
         <p className="muted">{t('rrDeniedHint')}</p>
         {!s ? (
